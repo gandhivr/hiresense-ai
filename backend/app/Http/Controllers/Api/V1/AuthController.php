@@ -52,6 +52,9 @@ class AuthController extends Controller
         $request->session()->regenerate();
         Audit::record(AuditAction::Registered, $user, ['role' => $user->role->value], $user);
 
+        // Queued: "Confirm your email". Nothing waits for it; the app shows a reminder until then.
+        $user->sendEmailVerificationNotification();
+
         return (new UserResource($user))->response()->setStatusCode(201);
     }
 

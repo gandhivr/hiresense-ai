@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Exceptions\InvalidSignatureException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -44,6 +45,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson()
         );
+
+        // An email link (confirm your address) that is too old or was cut short when copied.
+        $exceptions->render(fn (InvalidSignatureException $e, Request $request) => $request->is('api/*')
+            ? response()->json(['message' => 'This link has expired or isn’t complete. Ask for a new one from your account page.'], 403)
+            : null);
 
         // 429: say how long to wait, in words, instead of "Too Many Attempts.".
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {

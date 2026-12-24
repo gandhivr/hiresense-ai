@@ -23,6 +23,7 @@ class AdminUserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role->value,
             'status' => $this->status,
+            'email_verified' => $this->hasVerifiedEmail(),
             'organization' => $this->whenLoaded('organizations', fn () => $this->organizations->first()?->only(['id', 'name'])),
             'created_at' => $this->created_at?->toIso8601String(),
             // The newest activity-log entry by this account, so "never" for older accounts.

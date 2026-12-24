@@ -39,6 +39,7 @@ export interface AdminUser {
   role: Role
   status: AccountStatus
   organization: { id: number; name: string } | null
+  email_verified: boolean
   created_at: string | null
   last_seen_at: string | null
   is_me: boolean

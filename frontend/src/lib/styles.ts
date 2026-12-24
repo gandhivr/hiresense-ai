@@ -6,6 +6,8 @@ export const btn = {
   primary: `${base} bg-linear-to-b from-brand-500 to-brand-700 text-white shadow-[0_10px_24px_-10px_rgb(100_64_246/0.75),inset_0_1px_0_rgb(255_255_255/0.22)] hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-12px_rgb(100_64_246/0.85),inset_0_1px_0_rgb(255_255_255/0.3)] active:translate-y-0`,
   secondary: `${base} border border-slate-200 bg-white text-slate-700 shadow-sm hover:-translate-y-0.5 hover:border-slate-300 hover:text-slate-900 active:translate-y-0`,
   danger: `${base} border border-red-200 bg-white text-red-700 hover:bg-red-50`,
+  /** The final, irreversible step (deleting an account). */
+  dangerSolid: `${base} bg-red-600 text-white shadow-sm hover:bg-red-700`,
   /** Bright pill on dark backgrounds (landing, auth panel). */
   glow: `${base} rounded-full bg-white px-6 py-3 text-ink-950 shadow-[0_0_0_1px_rgb(255_255_255/0.4),0_12px_40px_-8px_rgb(147_125_255/0.65)] hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_rgb(255_255_255/0.6),0_18px_50px_-8px_rgb(45_212_191/0.6)] active:translate-y-0`,
   /** Outline pill on dark backgrounds. */

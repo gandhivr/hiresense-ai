@@ -168,6 +168,10 @@ jobs:
 
       - name: Run the journeys
         working-directory: frontend
+        env:
+          # Emails go to backend/storage/logs/mail.log (MAIL_MAILER=log); the journeys follow their links.
+          E2E_MAIL_COMMAND: php artisan hiresense:mail-links
+          E2E_MAIL_CWD: ../backend
         run: npx playwright test
 
       - name: Keep the test output
@@ -277,6 +281,9 @@ jobs:
         working-directory: frontend
         env:
           E2E_BASE_URL: http://localhost:8080
+          # The worker sends the emails, so its log holds them (MAIL_MAILER=log in docker-compose.yml).
+          E2E_MAIL_COMMAND: docker compose exec -T worker php artisan hiresense:mail-links
+          E2E_MAIL_CWD: ../infrastructure
         run: npx playwright test
 
       # A deploy stops the worker and scheduler before replacing them. If they ignore the stop
@@ -335,6 +342,9 @@ jobs:
         env:
           E2E_BASE_URL: https://localhost
           E2E_IGNORE_HTTPS_ERRORS: "1"
+          DOMAIN: localhost
+          E2E_MAIL_COMMAND: docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T worker php artisan hiresense:mail-links
+          E2E_MAIL_CWD: ../infrastructure
         run: npx playwright test
 
       - name: Collect the container logs

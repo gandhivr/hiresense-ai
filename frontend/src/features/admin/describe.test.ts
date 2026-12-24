@@ -21,6 +21,10 @@ describe('detailChips', () => {
     expect(detailChips({ size_kb: 3 })).toEqual(['3 KB'])
   })
 
+  it('says when a password link was not sent because it was asked for again too soon', () => {
+    expect(detailChips({ reason: 'throttled' })).toEqual(['Asked again too soon; no email sent'])
+  })
+
   it('copes with an empty or unknown set of properties', () => {
     expect(detailChips({})).toEqual([])
     expect(detailChips({ reason: 'something_new' })).toEqual(['something_new'])
@@ -44,6 +48,13 @@ describe('actorLabel', () => {
     expect(actorLabel({ actor: { id: 1, name: null, role: null }, action: 'job.created', actor_role: 'recruiter' })).toBe(
       'Deleted account (recruiter)',
     )
+  })
+
+  it('keeps a deleted account’s entries apart from the system’s', () => {
+    // users.id is set null on delete; the role stays.
+    expect(actorLabel({ actor: null, action: 'resume.uploaded', actor_role: 'candidate' })).toBe('Deleted account (candidate)')
+    expect(actorLabel({ actor: null, action: 'account.deleted', actor_role: null })).toBe('The account’s owner')
+    expect(actorLabel({ actor: null, action: 'auth.password_reset_requested', actor_role: null })).toBe('Someone not signed in')
   })
 })
 

@@ -88,7 +88,8 @@ Candidates and recruiters sign up on the site themselves. A recruiter names thei
   curl -sI https://<your domain>/ | grep -iE 'strict-transport|content-security|x-frame'
   ```
   You should see all three.
-- Sign up as a test candidate, upload a resume, and run an analysis. This checks the worker and the AI service end to end. Delete the test account's resume afterwards.
+- Sign up as a test candidate, upload a resume, and run an analysis. This checks the worker and the AI service end to end. Afterwards, delete the test account from its **Account** page.
+- On the sign-in page, use **Forgot your password?** with the admin's address. The email should arrive within a minute (see [Email](#email)).
 
 ## Backups
 
@@ -116,6 +117,34 @@ cd infrastructure && docker compose up -d --build
 
 Migrations run when the new backend starts. The worker waits for running jobs to finish, for up to 250 seconds, before it stops. Take a backup before updating.
 
+## Email
+
+The queue worker sends two kinds of email, both about the account: a link to confirm the address after signing up, and a link to choose a new password (**Forgot your password?** on the sign-in page). Confirming is encouraged with a reminder, never required.
+
+Out of the box `MAIL_MAILER=log`: nothing is sent, and each email is written to the worker's `storage/logs/mail.log` instead. To read them, with their links:
+
+```bash
+docker compose exec worker php artisan hiresense:mail-links
+```
+
+That is enough to try the site, but real users would never get their links. For a public site, put a mail provider's SMTP settings in `infrastructure/.env`:
+
+```ini
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.your-provider.example
+MAIL_PORT=587            # 465 with MAIL_SCHEME=smtps
+MAIL_USERNAME=...
+MAIL_PASSWORD=...
+MAIL_FROM_ADDRESS=no-reply@<your domain>
+```
+
+Then run `docker compose up -d` again (with `COMPOSE_FILE` set as in step 2). Most providers ask you to verify the sending domain with DNS records (SPF and DKIM); without them, the emails land in spam.
+
+- The links point at `https://<your domain>` (`FRONTEND_URL`, set by `docker-compose.prod.yml`).
+- A password link works once, for 60 minutes. A confirmation link works for 24 hours.
+- One address gets at most 5 links an hour, and one IP address at most 30. The answer to **Forgot your password?** is the same whether or not an account uses the address.
+- Choosing a new password signs the account out everywhere.
+
 ## AI writing on a server
 
 Matching, scores and evidence never need a language model. Only the three writing features do: interview practice, resume wording and the recruiter's evidence summary.
@@ -130,14 +159,15 @@ After changing it, run `docker compose up -d` again.
 
 ## Know this before going public
 
-- **No email in v1.** There is no password reset, no email verification and no password change. If someone forgets their password, you can set a new one from the command line:
+- **Set up email first.** Until `MAIL_MAILER=smtp` is set ([Email](#email)), nobody receives a password or confirmation link. If someone is locked out meanwhile, you can set a new password from the command line:
   ```bash
   docker compose exec backend php artisan tinker --execute="App\Models\User::where('email', 'person@example.com')->firstOrFail()->forceFill(['password' => 'a-new-long-password'])->save();"
   ```
-  Then tell them the new password some safe way, and ask them to keep it private.
-- **No self-service account deletion.** Candidates can delete their resumes, analyses and AI text, and withdraw applications, but not their account. Plan how you'll handle a deletion request. A recruiter keeps the copy of a resume sent with an application, even after the candidate withdraws.
+  Then tell them the new password some safe way, and ask them to change it on their **Account** page.
+- **An account's email address can't be changed yet.** Someone who needs a new address downloads their data, deletes the account and signs up again.
+- **People delete their own accounts** on the **Account** page, which lists what goes and what stays. A candidate's applications go too, including the resume copies hiring teams received. A recruiter's jobs move to a colleague; the last member of an organisation takes it with them. The only active admin can't delete their account. Deleting doesn't reach your [backups](#backups): they keep the data until you rotate them out, so say how long you keep backups.
 - **Real resumes are personal data.** If real people will use the site:
-  - Publish a privacy notice: what is stored, who sees it, how long it's kept, and how to ask for deletion.
+  - The site has a privacy page (`/privacy`): what is stored, who sees it, how long it's kept, and how to download or delete it, with the retention and AI settings filled in from your configuration. Set `HIRESENSE_PRIVACY_CONTACT` in `infrastructure/.env` to an address someone reads. Add who runs the site, and anything your law requires.
   - Data-protection laws such as India's DPDP Act 2023 or the EU's GDPR may apply. This guide isn't legal advice.
 - **Anyone can sign up as a recruiter** and post jobs under any organisation name. That suits a portfolio site; a real hiring tool would verify organisations.
 - **Uploaded PDFs are not virus-scanned.** They are stored privately, only their owner and the hiring team they were sent to can open them, and only the AI service reads them, as text.

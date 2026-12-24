@@ -18,6 +18,7 @@ const guest = () => import('./routes/guest')
 const candidate = () => import('./routes/candidate')
 const recruiter = () => import('./routes/recruiter')
 const admin = () => import('./routes/admin')
+const account = () => import('./routes/account')
 const notFound = () => import('./pages/Dashboards')
 
 function page<M>(load: () => Promise<M>, pick: (module: M) => ComponentType, fallback: ReactNode = <PageLoading />) {
@@ -62,11 +63,20 @@ const router = createBrowserRouter([
         children: [
           { path: '/login', ...page(guest, (m) => m.LoginPage, guestLoading) },
           { path: '/register', ...page(guest, (m) => m.RegisterPage, guestLoading) },
+          { path: '/forgot-password', ...page(guest, (m) => m.ForgotPasswordPage, guestLoading) },
         ],
       },
+      // Email links: they work whether or not this browser is signed in, and for any account.
+      { path: '/reset-password', ...page(guest, (m) => m.ResetPasswordPage, guestLoading) },
+      { path: '/verify-email', ...page(account, (m) => m.VerifyEmailPage, guestLoading) },
       {
         element: <AppLayout />,
         children: [
+          { path: '/privacy', ...page(account, (m) => m.PrivacyPage) },
+          {
+            element: <RequireRole roles={['candidate', 'recruiter', 'admin']} />,
+            children: [{ path: '/account', ...page(account, (m) => m.AccountPage) }],
+          },
           {
             element: <RequireRole roles={['candidate']} />,
             children: [

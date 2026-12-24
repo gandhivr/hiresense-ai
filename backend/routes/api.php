@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
 use App\Http\Controllers\Api\V1\Admin\OverviewController;
 use App\Http\Controllers\Api\V1\Admin\UserController as AdminUserController;
@@ -8,12 +9,15 @@ use App\Http\Controllers\Api\V1\AnalysisController;
 use App\Http\Controllers\Api\V1\ApplicationController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\JobPostingController;
 use App\Http\Controllers\Api\V1\JobTargetController;
+use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\RecruiterApplicationController;
 use App\Http\Controllers\Api\V1\RecruiterJobController;
 use App\Http\Controllers\Api\V1\ResumeController;
 use App\Http\Controllers\Api\V1\ResumeSkillController;
+use App\Http\Controllers\Api\V1\SiteController;
 use App\Http\Controllers\Api\V1\SkillController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,8 +27,9 @@ use Illuminate\Support\Facades\Route;
 | Role middleware is a coarse gate; ownership is enforced by Policies in the controllers.
 | 'active' signs out a suspended account on its next request.
 | Every route has the 'api' baseline limit; changes also have a named one (login, register,
-| uploads, analysis, writes, ai, admin), all defined in AppServiceProvider. A 429 answers with how
-| long to wait (bootstrap/app.php). tests/Feature/Hardening/RateLimitTest checks the coverage.
+| email-links, email-tokens, account, export, uploads, analysis, writes, ai, admin), all defined
+| in AppServiceProvider. A 429 answers with how long to wait (bootstrap/app.php).
+| tests/Feature/Hardening/RateLimitTest checks the coverage.
 */
 
 Route::prefix('v1')->middleware('throttle:api')->group(function () {
@@ -32,10 +37,30 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::post('register', [AuthController::class, 'register'])->middleware('throttle:register');
         Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
         Route::post('logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+
+        // Links from emails, used without signing in (Phase 9). Answers never say whether an
+        // account uses an address.
+        Route::post('forgot-password', [PasswordResetController::class, 'sendLink'])->middleware('throttle:email-links');
+        Route::post('reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:email-tokens');
+        Route::post('email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+            ->whereNumber('id')->where('hash', '[0-9a-f]{40}')
+            ->middleware(['throttle:email-tokens', 'signed:relative'])
+            ->name('verification.verify');
     });
+
+    // For the privacy page: contact, retention, where AI writing runs. Nothing about any account.
+    Route::get('site', SiteController::class);
 
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('me', [AuthController::class, 'me']);
+
+        // Your own account, for every role (Phase 9).
+        Route::get('account', [AccountController::class, 'show']);
+        Route::patch('account', [AccountController::class, 'update'])->middleware('throttle:writes');
+        Route::put('account/password', [AccountController::class, 'updatePassword'])->middleware('throttle:account');
+        Route::post('account/email/verification-notification', [EmailVerificationController::class, 'resend'])->middleware('throttle:email-links');
+        Route::get('account/export', [AccountController::class, 'export'])->middleware('throttle:export');
+        Route::delete('account', [AccountController::class, 'destroy'])->middleware('throttle:account');
 
         // Shared reads
         Route::get('skills', [SkillController::class, 'index'])->middleware('throttle:60,1');

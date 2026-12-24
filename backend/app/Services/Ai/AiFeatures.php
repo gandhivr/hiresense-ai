@@ -15,7 +15,7 @@ class AiFeatures
 
     public function __construct(private AiClient $ai) {}
 
-    /** @return array{enabled: bool, ready: bool, provider: string|null, model: string|null, message: string, runs_locally: bool} */
+    /** @return array{reachable: bool, enabled: bool, ready: bool, provider: string|null, model: string|null, message: string, runs_locally: bool} */
     public function status(bool $fresh = false): array
     {
         if ($fresh) {
@@ -26,7 +26,7 @@ class AiFeatures
             try {
                 $s = $this->ai->llmStatus((string) Str::uuid());
             } catch (AiServiceUnavailable|AiRequestRejected) {
-                return self::shape(false, false, null, null, 'The AI service isn’t responding, so AI writing is unavailable.');
+                return ['reachable' => false] + self::shape(false, false, null, null, 'The AI service isn’t responding, so AI writing is unavailable.');
             }
 
             return self::shape(
@@ -42,6 +42,8 @@ class AiFeatures
     private static function shape(bool $enabled, bool $ready, ?string $provider, ?string $model, string $message): array
     {
         return [
+            // False only when the AI service didn't answer, so the rest is a guess.
+            'reachable' => true,
             'enabled' => $enabled,
             'ready' => $enabled && $ready,
             'provider' => $provider,

@@ -45,6 +45,16 @@ Matching works without a language model, and with `AI_LLM_PROVIDER=none` the AI 
 - **Ollama already on your computer:** set `AI_LLM_PROVIDER=ollama` and `AI_OLLAMA_URL=http://host.docker.internal:11434`.
 - **The Claude API:** set `AI_LLM_PROVIDER=anthropic` and `AI_ANTHROPIC_API_KEY`. Usage is billed per request.
 
+## Email
+
+HireSense sends two kinds of email: "Forgot your password?" links and email-confirmation links. By default (`MAIL_MAILER=log`) nothing is sent: the worker writes each email to its `storage/logs/mail.log`. To open the links from the latest emails:
+
+```powershell
+docker compose exec worker php artisan hiresense:mail-links   # add --to=someone@example.test for one address
+```
+
+On a public server, set `MAIL_MAILER=smtp` and the other `MAIL_*` settings in `.env` for a real mail provider, then run `docker compose up -d`. See [docs/deployment.md](../docs/deployment.md#email).
+
 ## Data, updates and logs
 
 - **Your data lives in two volumes:** `db-data` (the database) and `storage` (uploaded resumes). Back up both together.
@@ -80,7 +90,7 @@ The `Docker stack` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml
    - the app has its Content-Security-Policy;
    - Laravel sends no HSTS header over plain HTTP;
    - `hiresense:create-admin` creates the first admin, the way a real server does.
-   Then all the browser journeys run against the containers, signed in as that admin.
+   Then all the browser journeys run against the containers, signed in as that admin. The email journey reads its links from the worker with `hiresense:mail-links`.
 4. **The worker and scheduler stop within 20 seconds,** as they must when a deploy replaces them. The PHP Apache image stops containers with SIGWINCH, which PHP ignores, so `docker-compose.yml` gives these two `stop_signal: SIGTERM` and `init: true`. Without that, the worker was killed only after its 270-second grace period, which made the first CI run's switch to HTTPS take 4.5 minutes.
 5. **Over HTTPS behind Caddy** (`docker-compose.prod.yml` with `DOMAIN=localhost`, so Caddy uses its own local certificate):
    - plain HTTP redirects to HTTPS;
@@ -100,5 +110,5 @@ The one thing CI can't check is getting a real Let's Encrypt certificate, becaus
 - **The demo command without Faker:** the seeder and `hiresense:demo-data` make their accounts without factories, because the image installs Composer packages with `--no-dev` and Faker is a dev package. A test checks this.
 - **Laravel startup:** the commands the backend runs at startup (`config:cache`, `route:cache`, `event:cache`) succeed on this codebase.
 - **PHP 8.4:** every locked Composer package accepts it (`composer why-not php 8.4.0`). CI runs the backend tests on PHP 8.2 and 8.4.
-- **Security headers:** the production build was served with the exact nginx headers, and all 8 browser journeys passed with no policy violations, including the home page and its 3D scene. Deliberate violations (an inline script and an image from another site) were blocked and reported.
+- **Security headers:** the production build was served with the exact nginx headers, and all the browser journeys (8 then, 10 since phase 9) passed with no policy violations, including the home page and its 3D scene. Deliberate violations (an inline script and an image from another site) were blocked and reported.
 - **Frontend dependencies:** the lock file includes the Linux builds of the native tools (`rolldown`, Tailwind's `oxide`, `lightningcss`), so `npm ci` can install them in the image.

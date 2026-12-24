@@ -6,7 +6,7 @@ Career and recruitment platform. Candidates see how their resume matches a job, 
 
 **Demo video:** [docs/media/hiresense-demo.webm](docs/media/hiresense-demo.webm) (1 min 49 s, no sound). Every person, company and resume in the video and screenshots is fictional.
 
-> **Status: version 1.0.** All eight phases in [PLAN.md](PLAN.md) are done. CI builds and runs the Docker setup on every push, over HTTP and over HTTPS behind Caddy, and it passes ([infrastructure/README.md](infrastructure/README.md)). It hasn't been deployed to a real server yet.
+> **Status: version 1.1.** All nine phases in [PLAN.md](PLAN.md) are done; phase 9 added what real users need: password reset, email confirmation, downloading and deleting an account, and a privacy page. CI builds and runs the Docker setup on every push, over HTTP and over HTTPS behind Caddy, and it passes ([infrastructure/README.md](infrastructure/README.md)). It hasn't been deployed to a real server yet.
 
 ## What it does
 
@@ -26,6 +26,11 @@ Career and recruitment platform. Candidates see how their resume matches a job, 
 
 **For admins**
 - Health of every part, usage counts, accounts that can be suspended, and an activity log that keeps ids and counts, never content.
+
+**For everyone**
+- An account page: change your name or password, confirm your email, download everything HireSense holds about you as a zip, or delete the account. Before deleting, it lists exactly what goes and what stays.
+- "Forgot your password?" by email, and a link to confirm the email address after signing up.
+- A privacy page in plain words: what is kept, what matching never uses, who can see what, and which AI model (if any) writes text.
 
 ## Screenshots
 
@@ -106,6 +111,15 @@ php artisan schedule:work
 ```
 
 Then open http://localhost:5173.
+
+**Emails** (password reset, email confirmation) aren't sent while running locally: `MAIL_MAILER=log` writes them to `backend/storage/logs/mail.log`. To open one, print the links from the latest emails (the queue worker must be running, because emails are sent in the background):
+
+```powershell
+cd backend
+php artisan hiresense:mail-links                  # the 5 newest; add --to=someone@example.test for one address
+```
+
+To send real emails, set the `MAIL_*` SMTP settings: see [docs/deployment.md](docs/deployment.md#email).
 
 `AI_INTERNAL_TOKEN` (ai-service) and `AI_SERVICE_TOKEN` (backend) must be the same value. Generate one with `python -c "import secrets; print(secrets.token_hex(32))"`.
 
@@ -197,14 +211,29 @@ cd backend;    php artisan hiresense:database-doc                               
   |---|---|
   | Sign-in | 5 a minute per email and address, 20 a minute per address |
   | Registration | 10 a minute and 30 an hour per address |
+  | Emails (password reset, confirmation link) | 5 an hour per email address; 5 a minute and 30 an hour per network address |
+  | Using a link from an email | 10 a minute per address |
+  | New password, deleting the account | 6 a minute |
+  | Download my data | 3 every 10 minutes |
   | Resume uploads | 10 a minute, 60 a day |
   | Analyses, applications and re-reads | 20 a minute, 300 a day, shared |
   | AI writing | 6 a minute, 60 a day |
   | Other changes (including deletions and withdrawals) | 60 a minute |
   | Every request, reads included | 240 a minute |
-- **Activity log:** records who signed in (or failed to), uploaded, analysed, applied, changed a stage, added a note, viewed an applicant's resume, changed a job, used AI writing, and suspended or reactivated an account.
+- **Activity log:** records who signed in (or failed to), uploaded, analysed, applied, changed a stage, added a note, viewed an applicant's resume, changed a job, used AI writing, and suspended or reactivated an account. It also records password reset requests and resets, password changes, email confirmations, data downloads and account deletions.
   - It keeps ids, sizes and lengths, never content: no note text, file names or typed passwords. A failed sign-in doesn't store the email that was typed.
   - Entries can't be edited, and are removed after `AUDIT_RETENTION_DAYS`.
+- **Passwords and email links:**
+  - "Forgot your password?" answers the same way whether or not an account exists, so it can't be used to find out who has signed up.
+  - A reset link works once, for an hour. A confirmation link works for a day, and stops working if the address changes.
+  - Choosing a new password signs out every other browser and ends "remember me" everywhere; the browser it was changed in stays signed in. Changing a password or deleting the account asks for the current password.
+- **Deleting an account** removes the account and what it owns at once: resumes and their files, analyses, applications with the resume copies sent, and AI-written text.
+  - A recruiter's jobs move to a colleague. The last recruiter of an organisation deletes the organisation, its jobs and the applications sent to them; the candidates keep their own accounts and resumes.
+  - Notes the person wrote for a hiring team stay, without their name. The activity log keeps its entries until `AUDIT_RETENTION_DAYS`, with the person's id removed.
+  - The only admin can't delete their account.
+- **Download my data:** a zip with a README: the account, resumes with their PDFs, skills, analyses, applications with the resume copy each one sent, AI-written text and the account's activity log, as JSON.
+  - A candidate's download leaves out what a hiring team wrote about them (notes and AI summaries): those are the team's records.
+  - A recruiter's download has their jobs and the notes they wrote, but not applicants' resumes or analyses, which belong to the candidates.
 - **Suspension:** a suspended account is signed out on its very next request, and the sign-in page tells them why. Signing out is the only signed-in action a suspended account can still take; a test fails if any other signed-in route skips this check.
 - **Headers:** the API sends `nosniff`, `X-Frame-Options: DENY`, a no-content CSP on JSON, and HSTS over HTTPS. It doesn't advertise its PHP version.
   - In Docker, nginx gives the app a strict Content-Security-Policy: only this site's own scripts, styles, fonts and API.

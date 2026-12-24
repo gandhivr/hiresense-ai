@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router'
 import { homeFor, type Role } from '../auth/types'
 import { useLogout, useMe } from '../auth/useAuth'
+import { btn } from '../lib/styles'
 import { Icon } from './icons'
 import Logo from './Logo'
 
@@ -81,16 +82,23 @@ export default function AppLayout() {
               </nav>
             )}
           </div>
+          {!user && (
+            <Link to="/login" className={`${btn.secondary} rounded-full px-4 py-1.5`}>
+              Sign in
+            </Link>
+          )}
           {user && (
             <div className="flex items-center gap-3 text-sm">
-              <span
-                className="hidden size-9 place-items-center rounded-full bg-linear-to-br from-match-400 via-brand-500 to-brand-700 text-xs font-semibold text-white shadow-md shadow-brand-700/30 sm:grid"
-                role="img"
-                aria-label={`Signed in as ${user.name} (${user.role})`}
-                title={`${user.name} · ${user.role}`}
+              <Link
+                to="/account"
+                className={`grid size-9 place-items-center rounded-full bg-linear-to-br from-match-400 via-brand-500 to-brand-700 text-xs font-semibold text-white shadow-md shadow-brand-700/30 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/25 ${
+                  pathname === '/account' ? 'ring-2 ring-brand-500 ring-offset-2' : ''
+                }`}
+                aria-label={`Your account: ${user.name} (${user.role})`}
+                title={`${user.name} · ${user.role} · Account and privacy`}
               >
                 {initials(user.name)}
-              </span>
+              </Link>
               <button
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white/70 px-3.5 py-1.5 text-sm font-medium text-slate-600 transition hover:border-slate-300 hover:text-ink-900 disabled:opacity-50"
                 disabled={logout.isPending}
@@ -125,11 +133,64 @@ export default function AppLayout() {
           </div>
         )}
       </header>
+      {user && !user.email_verified && pathname !== '/account' && <ConfirmEmailBanner />}
       <main id="main" className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
         <div key={pathname} className="animate-fade-up">
           <Outlet />
         </div>
       </main>
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-slate-200/60 px-4 py-6 text-xs text-slate-500 sm:px-6">
+        <p>HireSense AI · Every score is an estimate; people decide.</p>
+        <nav className="flex gap-5" aria-label="Footer">
+          <Link to="/privacy" className="hover:text-ink-900">
+            Privacy
+          </Link>
+          {user && (
+            <Link to="/account" className="hover:text-ink-900">
+              Account
+            </Link>
+          )}
+        </nav>
+      </footer>
+    </div>
+  )
+}
+
+const BANNER_KEY = 'hiresense.confirmBannerHidden'
+
+/** A gentle reminder: confirming is encouraged, never required. Hidden for the rest of the tab's life once dismissed. */
+function ConfirmEmailBanner() {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return sessionStorage.getItem(BANNER_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  if (hidden) return null
+
+  const hide = () => {
+    setHidden(true)
+    try {
+      sessionStorage.setItem(BANNER_KEY, '1')
+    } catch {
+      // storage blocked: it simply comes back on the next page load
+    }
+  }
+
+  return (
+    <div className="border-b border-amber-200/70 bg-amber-50/80" role="region" aria-label="Email not confirmed">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-sm text-amber-900 sm:px-6">
+        <p>
+          Confirm your email so password links reach you.{' '}
+          <Link to="/account" className="font-semibold underline underline-offset-4 hover:text-amber-950">
+            Send the link from your account page
+          </Link>
+        </p>
+        <button type="button" onClick={hide} className="rounded-md p-1 text-amber-800 hover:bg-amber-100" aria-label="Hide this reminder">
+          <Icon name="x" className="size-4" />
+        </button>
+      </div>
     </div>
   )
 }

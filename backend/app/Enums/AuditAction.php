@@ -9,6 +9,13 @@ enum AuditAction: string
     case LoggedIn = 'auth.login';
     case LoginFailed = 'auth.login_failed';
     case LoggedOut = 'auth.logout';
+    case PasswordResetRequested = 'auth.password_reset_requested';
+    case PasswordReset = 'auth.password_reset';
+    case PasswordChanged = 'auth.password_changed';
+    case EmailVerified = 'auth.email_verified';
+    case ProfileUpdated = 'account.profile_updated';
+    case AccountExported = 'account.exported';
+    case AccountDeleted = 'account.deleted';
 
     case ResumeUploaded = 'resume.uploaded';
     case ResumeReplaced = 'resume.replaced';
@@ -41,6 +48,13 @@ enum AuditAction: string
             self::LoggedIn => 'Signed in',
             self::LoginFailed => 'Sign-in failed',
             self::LoggedOut => 'Signed out',
+            self::PasswordResetRequested => 'Asked for a password reset link',
+            self::PasswordReset => 'Chose a new password from an email link',
+            self::PasswordChanged => 'Changed their password',
+            self::EmailVerified => 'Confirmed their email address',
+            self::ProfileUpdated => 'Changed their name',
+            self::AccountExported => 'Downloaded their data',
+            self::AccountDeleted => 'Deleted their account',
             self::ResumeUploaded => 'Uploaded a resume',
             self::ResumeReplaced => 'Replaced a resume file',
             self::ResumeDeleted => 'Deleted a resume',

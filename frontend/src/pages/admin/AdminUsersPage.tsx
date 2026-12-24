@@ -144,6 +144,11 @@ function UserRow({ user }: { user: AdminUser }) {
           <span className="font-medium text-ink-900">{user.name}</span>
           <RoleBadge role={user.role} />
           {user.is_me && <span className="text-xs text-slate-400">(you)</span>}
+          {!user.email_verified && (
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[0.7rem] font-medium text-amber-800" title="Password links may not reach this address">
+              Email not confirmed
+            </span>
+          )}
         </div>
         <p className="truncate text-sm text-slate-500">{user.email}</p>
       </div>

@@ -144,8 +144,12 @@ export default function RegisterPage() {
           {busy ? 'Creating account…' : 'Create account'}
           {!busy && <Icon name="arrowRight" className="size-4" />}
         </button>
-        <p className="text-center text-xs leading-relaxed text-slate-400">
-          Matching never uses your name, photo, age, gender or address.
+        <p className="text-center text-xs leading-relaxed text-slate-500">
+          Matching never uses your name, photo, age, gender or address. See{' '}
+          <Link to="/privacy" className="font-medium text-brand-600 underline-offset-4 hover:underline">
+            how your data is handled
+          </Link>
+          .
         </p>
       </form>
     </AuthCard>

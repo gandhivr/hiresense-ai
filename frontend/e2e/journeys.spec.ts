@@ -1,11 +1,14 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 /*
  * The blueprint's demo scenario, end to end in a real browser, plus the checks around it:
  * a recruiter posts a job, a candidate uploads a resume, sees an explained estimate and applies,
- * the hiring team reviews it, another candidate can't reach it, and an admin sees the activity
- * and suspends an account. Every account and the resume are fictional and new on each run.
+ * the hiring team reviews it, another candidate can't reach it, an admin sees the activity and
+ * suspends an account, and the account page works: email links, a new password, "Download my
+ * data" and deleting the account. Every account and the resume are fictional and new on each run.
  *
  * Needs the whole stack running (see playwright.config.ts). AI writing is not exercised here:
  * it is optional and a local model is too slow for a test run.
@@ -14,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 const RESUME_PDF = fileURLToPath(new URL('./fixtures/kiran-demo-resume.pdf', import.meta.url))
 const RUN = Date.now().toString(36)
 const PASSWORD = 'e2e-password-123'
+const NEW_PASSWORD = 'e2e-new-password-456'
 const NOTE = `Ask about their testing practice (${RUN}).`
 
 const recruiter = { name: 'Ravi E2E', email: `ravi.${RUN}@e2e.hiresense.test`, org: `E2E Hiring ${RUN}` }
@@ -64,6 +68,25 @@ async function signIn(page: Page, email: string, password: string) {
 /** An API call from inside the page, with its session cookie, as the app itself makes it. */
 async function apiStatus(page: Page, path: string): Promise<number> {
   return page.evaluate(async (p) => (await fetch(`/api/v1${p}`, { headers: { Accept: 'application/json' } })).status, path)
+}
+
+/*
+ * The app's emails, for following their links. With MAIL_MAILER=log the queue worker writes them to
+ * a log, and `php artisan hiresense:mail-links --json` reads it. E2E_MAIL_COMMAND is that command
+ * (through `docker compose exec` for the containers), run in E2E_MAIL_CWD. Unset: those steps skip.
+ */
+const MAIL_COMMAND = process.env.E2E_MAIL_COMMAND
+
+async function mailedLink(to: string, path: string): Promise<string> {
+  for (let attempt = 0; attempt < 45; attempt++) {
+    const out = execSync(`${MAIL_COMMAND} --json --to=${to}`, { cwd: process.env.E2E_MAIL_CWD, encoding: 'utf8' })
+    const emails = JSON.parse(out) as { links: string[] }[]
+    const link = emails.flatMap((e) => e.links).find((l) => new URL(l).pathname === path)
+    // The app's own address in the link may differ from the one under test (a proxy): keep the path.
+    if (link) return new URL(link).pathname + new URL(link).search
+    await new Promise((r) => setTimeout(r, 1000)) // the worker sends them; it may not have yet
+  }
+  throw new Error(`No email to ${to} with a ${path} link`)
 }
 
 async function addSkills(page: Page, label: string, skills: string[]) {
@@ -260,5 +283,67 @@ test.describe.serial('HireSense journeys', () => {
     await candidatePage.getByRole('button', { name: 'Sign in' }).click()
     await expect(candidatePage).toHaveURL(/\/candidate\/applications$/)
     await expect(candidatePage.getByRole('heading', { name: 'Applications', level: 1 })).toBeVisible()
+  })
+
+  test('email links confirm the address and choose a new password', async ({ browser }) => {
+    test.skip(!MAIL_COMMAND, 'Set E2E_MAIL_COMMAND to read the emails the app writes to its mail log')
+    const page = await newPage(browser)
+
+    // Signing up sent a confirmation link. It works without signing in.
+    await page.goto(await mailedLink(outsider.email, '/verify-email'))
+    await expect(page.getByRole('heading', { name: 'Email confirmed' })).toBeVisible()
+
+    await page.goto('/login')
+    await page.getByRole('link', { name: 'Forgot your password?' }).click()
+    await page.getByLabel('Email').fill(outsider.email)
+    await page.getByRole('button', { name: 'Send the link' }).click()
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
+
+    await page.goto(await mailedLink(outsider.email, '/reset-password'))
+    await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD)
+    await page.getByLabel('Confirm new password').fill(NEW_PASSWORD)
+    await page.getByRole('button', { name: 'Save new password' }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.getByText('Your password has been changed.')).toBeVisible()
+    await expect(page.getByLabel('Email')).toHaveValue(outsider.email)
+    await page.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL(/\/candidate$/)
+
+    await page.goto('/account')
+    await expect(page.getByText('Confirmed', { exact: true })).toBeVisible()
+  })
+
+  test('a candidate changes their password, downloads their data and deletes the account', async () => {
+    const page = pages.candidate!
+    await page.getByRole('link', { name: /^Your account/ }).click()
+    await expect(page.getByRole('heading', { name: 'Account and privacy' })).toBeVisible()
+
+    await page.getByLabel('Current password').fill(PASSWORD)
+    await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD)
+    await page.getByLabel('Confirm new password').fill(NEW_PASSWORD)
+    await page.getByRole('button', { name: 'Change password' }).click()
+    await expect(page.getByText(/^Password changed\./)).toBeVisible()
+
+    // A zip, straight from the API, with this browser's session.
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download my data' }).click()])
+    expect(download.suggestedFilename()).toMatch(/^hiresense-data-\d{4}-\d{2}-\d{2}\.zip$/)
+    expect(readFileSync(await download.path()).subarray(0, 2).toString()).toBe('PK')
+
+    // What goes is listed first: the resume, the analysis and the application the team received.
+    await page.getByRole('button', { name: 'Delete my account…' }).click()
+    await expect(page.getByText(/^1 application, including the copy/)).toBeVisible()
+    await page.getByLabel('Your password').fill(NEW_PASSWORD)
+    await page.getByLabel(/I understand this deletes my account/).check()
+    await page.getByRole('button', { name: 'Delete my account', exact: true }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.getByText('Your account and its data have been deleted.')).toBeVisible()
+    expect(await apiStatus(page, '/me')).toBe(401)
+
+    // The hiring team's copy went with it, and the activity log records the deletion without content.
+    expect(await apiStatus(pages.recruiter!, `/recruiter/applications/${state.applicationId}`)).toBe(404)
+    const adminPage = pages.admin!
+    await adminPage.goto('/admin/activity')
+    await expect(adminPage.getByRole('listitem').filter({ hasText: 'Deleted their account' }).first()).toBeVisible()
   })
 })

@@ -43,7 +43,7 @@ Without the `Referer`, Sanctum treats the request as coming from somewhere else 
 | Status | Means |
 |---|---|
 | 401 | Not signed in, or `{"message": "This account is suspended."}` (the session has just been ended) |
-| 403 | Signed in with the wrong role for this route |
+| 403 | Signed in with the wrong role for this route, or an email link that has expired or was changed |
 | 404 | Doesn't exist, **or belongs to someone else**: the API never confirms that another person's record exists |
 | 422 | `{"message", "errors": {"field": ["what to fix"]}}` |
 | 429 | Over a rate limit: `{"message": "Too many requests. Wait a minute, then try again.", "retry_after": 42}` plus a `Retry-After` header. The limits are in the [README](../README.md#security-and-privacy) |
@@ -52,7 +52,10 @@ Without the `Referer`, Sanctum treats the request as coming from somewhere else 
 
 | Area | Routes | Who |
 |---|---|---|
-| Account | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me` | Everyone (register picks candidate or recruiter; admins only come from `php artisan hiresense:create-admin`) |
+| Signing in | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me` | Everyone (register picks candidate or recruiter; admins only come from `php artisan hiresense:create-admin`) |
+| Email links | `POST /auth/forgot-password` (always the same answer, whether or not the address has an account), `POST /auth/reset-password` (`token`, `email`, new `password`; signs the account out everywhere), `POST /auth/email/verify/{id}/{hash}?expires=&signature=` (the signed link from the confirmation email; signs no one in) | Anyone with the link |
+| Your account | `GET /account` (the account, and what deleting it would remove), `PATCH /account` (name), `PUT /account/password` (signs out other devices), `POST /account/email/verification-notification`, `GET /account/export` (a zip of everything kept for the account), `DELETE /account` (with `password`) | Signed in, any role |
+| Privacy facts | `GET /site`: privacy contact, how long the activity log and sessions last, where AI writing runs | Everyone |
 | Skills | `GET /skills?q=` (suggestions for skill inputs) | Signed in |
 | Jobs | `GET /jobs`, `GET /jobs/{job}` | Candidates see published jobs; recruiters also their organization's drafts and closed jobs |
 | Hiring | `POST /jobs`, `PUT /jobs/{job}`, `POST /jobs/{job}/publish`, `POST /jobs/{job}/close`, `DELETE /jobs/{job}` (drafts only), `GET /recruiter/jobs` | Recruiters, for their organization |

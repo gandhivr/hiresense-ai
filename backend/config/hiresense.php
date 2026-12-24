@@ -28,6 +28,12 @@ return [
         'retention_days' => (int) env('AUDIT_RETENTION_DAYS', 90),
     ],
 
+    // The React app's address. Links in emails (password reset, email confirmation) point here.
+    'frontend_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/'),
+
+    // Shown on the privacy page: where people can ask about their data. Leave empty to show none.
+    'privacy_contact' => env('HIRESENSE_PRIVACY_CONTACT'),
+
     'ai_service' => [
         'url' => env('AI_SERVICE_URL', 'http://127.0.0.1:8001'),
         'token' => env('AI_SERVICE_TOKEN'),

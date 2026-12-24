@@ -4,6 +4,7 @@ import type { AuditEntry } from './hooks'
 /** Names for the log's areas, in the order the filter shows them. */
 export const AREA_LABEL: Record<string, string> = {
   auth: 'Sign-in',
+  account: 'Account',
   resume: 'Resumes',
   analysis: 'Analyses',
   application: 'Applications',
@@ -16,7 +17,11 @@ const REASON: Record<string, string> = {
   wrong_password: 'Wrong password',
   unknown_account: 'No account with that email',
   suspended: 'Account is suspended',
+  throttled: 'Asked again too soon; no email sent',
 }
+
+/** Things done without being signed in. */
+const SIGNED_OUT_ACTIONS = new Set(['auth.login_failed', 'auth.password_reset_requested'])
 
 const AI_KIND: Record<string, string> = {
   interview_questions: 'Interview practice',
@@ -44,10 +49,14 @@ export function subjectLabel(subject: AuditEntry['subject']): string | null {
   return subject.id === null ? kind : `${kind} #${subject.id}`
 }
 
-/** Who did it: a person, someone who wasn't signed in, or the system. */
+/** Who did it: a person, a deleted account, someone who wasn't signed in, or the system. */
 export function actorLabel(entry: Pick<AuditEntry, 'actor' | 'action' | 'actor_role'>): string {
   if (entry.actor) return entry.actor.name ?? `Deleted account (${entry.actor_role ?? 'unknown role'})`
-  return entry.action === 'auth.login_failed' ? 'Someone not signed in' : 'System'
+  // A deleted account's entries keep the role it had (audit_logs.actor_role).
+  if (entry.actor_role) return `Deleted account (${entry.actor_role})`
+  // Recorded after the account was gone; the role is in the details.
+  if (entry.action === 'account.deleted') return 'The account’s owner'
+  return SIGNED_OUT_ACTIONS.has(entry.action) ? 'Someone not signed in' : 'System'
 }
 
 /** The entry's facts as short phrases, e.g. ["Applied → Interview"] or ["Wrong password"]. */

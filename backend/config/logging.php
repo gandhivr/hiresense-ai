@@ -65,6 +65,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Emails, when MAIL_MAILER=log (local development): MAIL_LOG_CHANNEL=mail keeps them out
+        // of laravel.log. `php artisan hiresense:mail-links` prints their links.
+        'mail' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/mail.log'),
+            'level' => 'debug',
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),

@@ -709,6 +709,9 @@ function Footer() {
           <a href="#principles" className="transition hover:text-white">
             Principles
           </a>
+          <Link to="/privacy" className="transition hover:text-white">
+            Privacy
+          </Link>
         </nav>
       </div>
     </footer>

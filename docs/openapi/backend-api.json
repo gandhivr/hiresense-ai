@@ -17,6 +17,296 @@
         }
     ],
     "paths": {
+        "/account": {
+            "get": {
+                "operationId": "account.show",
+                "summary": "The account and, for the \"Delete account\" section, what it holds",
+                "tags": [
+                    "Account"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "user": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "holdings": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "user",
+                                                "holdings"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "account.update",
+                "tags": [
+                    "Account"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateProfileRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`UserResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "account.destroy",
+                "tags": [
+                    "Account"
+                ],
+                "parameters": [
+                    {
+                        "name": "password",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/account/password": {
+            "put": {
+                "operationId": "account.updatePassword",
+                "summary": "A new password signs the account out everywhere else; this browser stays signed in",
+                "tags": [
+                    "Account"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdatePasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Password changed. Any other device signed in to this account has been signed out."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/account/export": {
+            "get": {
+                "operationId": "account.export",
+                "summary": "A zip of everything the account holds (ExportAccountData)",
+                "tags": [
+                    "Account"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/zip": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "example": "attachment; filename=.zip"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/analyses/{analysis}/interview-questions": {
             "post": {
                 "operationId": "aiGeneration.storeInterview",
@@ -799,78 +1089,44 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "anyOf": [
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "enabled": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "ready": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "provider": {
-                                                            "type": [
-                                                                "string",
-                                                                "null"
-                                                            ]
-                                                        },
-                                                        "model": {
-                                                            "type": [
-                                                                "string",
-                                                                "null"
-                                                            ]
-                                                        },
-                                                        "message": {
-                                                            "type": "string"
-                                                        },
-                                                        "runs_locally": {
-                                                            "type": "boolean",
-                                                            "description": "A local model: resume text never leaves the computer the app runs on."
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "enabled",
-                                                        "ready",
-                                                        "provider",
-                                                        "model",
-                                                        "message",
-                                                        "runs_locally"
+                                            "type": "object",
+                                            "properties": {
+                                                "reachable": {
+                                                    "type": "boolean"
+                                                },
+                                                "enabled": {
+                                                    "type": "boolean"
+                                                },
+                                                "ready": {
+                                                    "type": "boolean"
+                                                },
+                                                "provider": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
                                                     ]
                                                 },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "enabled": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "ready": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "provider": {
-                                                            "type": "null"
-                                                        },
-                                                        "model": {
-                                                            "type": "null"
-                                                        },
-                                                        "message": {
-                                                            "type": "string",
-                                                            "const": "The AI service isn\u2019t responding, so AI writing is unavailable."
-                                                        },
-                                                        "runs_locally": {
-                                                            "type": "boolean",
-                                                            "description": "A local model: resume text never leaves the computer the app runs on."
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "enabled",
-                                                        "ready",
-                                                        "provider",
-                                                        "model",
-                                                        "message",
-                                                        "runs_locally"
+                                                "model": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
                                                     ]
+                                                },
+                                                "message": {
+                                                    "type": "string"
+                                                },
+                                                "runs_locally": {
+                                                    "type": "boolean"
                                                 }
+                                            },
+                                            "required": [
+                                                "reachable",
+                                                "enabled",
+                                                "ready",
+                                                "provider",
+                                                "model",
+                                                "message",
+                                                "runs_locally"
                                             ]
                                         }
                                     },
@@ -1988,6 +2244,7 @@
                             ],
                             "enum": [
                                 "auth",
+                                "account",
                                 "resume",
                                 "analysis",
                                 "application",
@@ -2182,6 +2439,13 @@
                                                                     "auth.login",
                                                                     "auth.login_failed",
                                                                     "auth.logout",
+                                                                    "auth.password_reset_requested",
+                                                                    "auth.password_reset",
+                                                                    "auth.password_changed",
+                                                                    "auth.email_verified",
+                                                                    "account.profile_updated",
+                                                                    "account.exported",
+                                                                    "account.deleted",
                                                                     "resume.uploaded",
                                                                     "resume.replaced",
                                                                     "resume.deleted",
@@ -2209,6 +2473,13 @@
                                                                     "Signed in",
                                                                     "Sign-in failed",
                                                                     "Signed out",
+                                                                    "Asked for a password reset link",
+                                                                    "Chose a new password from an email link",
+                                                                    "Changed their password",
+                                                                    "Confirmed their email address",
+                                                                    "Changed their name",
+                                                                    "Downloaded their data",
+                                                                    "Deleted their account",
                                                                     "Uploaded a resume",
                                                                     "Replaced a resume file",
                                                                     "Deleted a resume",
@@ -2694,6 +2965,177 @@
                                     },
                                     "required": [
                                         "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/auth/email/verify/{id}/{hash}": {
+            "post": {
+                "operationId": "verification.verify",
+                "summary": "Route middleware `signed:relative` has already checked the signature and expiry",
+                "tags": [
+                    "EmailVerification"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "hash",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "enum": [
+                                                "This email address was already confirmed.",
+                                                "Thanks! Your email address is confirmed."
+                                            ]
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "already_confirmed": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "already_confirmed"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "This confirmation link isn\u2019t valid any more. Ask for a new one from your account page."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
+        "/account/email/verification-notification": {
+            "post": {
+                "operationId": "emailVerification.resend",
+                "tags": [
+                    "EmailVerification"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "message"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Your email address is already confirmed."
+                                                }
+                                            },
+                                            "required": [
+                                                "message"
+                                            ]
+                                        }
                                     ]
                                 }
                             }
@@ -3508,78 +3950,44 @@
                                                             ]
                                                         },
                                                         "ai_writing": {
-                                                            "anyOf": [
-                                                                {
-                                                                    "type": "object",
-                                                                    "properties": {
-                                                                        "enabled": {
-                                                                            "type": "boolean"
-                                                                        },
-                                                                        "ready": {
-                                                                            "type": "boolean"
-                                                                        },
-                                                                        "provider": {
-                                                                            "type": [
-                                                                                "string",
-                                                                                "null"
-                                                                            ]
-                                                                        },
-                                                                        "model": {
-                                                                            "type": [
-                                                                                "string",
-                                                                                "null"
-                                                                            ]
-                                                                        },
-                                                                        "message": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "runs_locally": {
-                                                                            "type": "boolean",
-                                                                            "description": "A local model: resume text never leaves the computer the app runs on."
-                                                                        }
-                                                                    },
-                                                                    "required": [
-                                                                        "enabled",
-                                                                        "ready",
-                                                                        "provider",
-                                                                        "model",
-                                                                        "message",
-                                                                        "runs_locally"
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "reachable": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "enabled": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "ready": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "provider": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
                                                                     ]
                                                                 },
-                                                                {
-                                                                    "type": "object",
-                                                                    "properties": {
-                                                                        "enabled": {
-                                                                            "type": "boolean"
-                                                                        },
-                                                                        "ready": {
-                                                                            "type": "boolean"
-                                                                        },
-                                                                        "provider": {
-                                                                            "type": "null"
-                                                                        },
-                                                                        "model": {
-                                                                            "type": "null"
-                                                                        },
-                                                                        "message": {
-                                                                            "type": "string",
-                                                                            "const": "The AI service isn\u2019t responding, so AI writing is unavailable."
-                                                                        },
-                                                                        "runs_locally": {
-                                                                            "type": "boolean",
-                                                                            "description": "A local model: resume text never leaves the computer the app runs on."
-                                                                        }
-                                                                    },
-                                                                    "required": [
-                                                                        "enabled",
-                                                                        "ready",
-                                                                        "provider",
-                                                                        "model",
-                                                                        "message",
-                                                                        "runs_locally"
+                                                                "model": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
                                                                     ]
+                                                                },
+                                                                "message": {
+                                                                    "type": "string"
+                                                                },
+                                                                "runs_locally": {
+                                                                    "type": "boolean"
                                                                 }
+                                                            },
+                                                            "required": [
+                                                                "reachable",
+                                                                "enabled",
+                                                                "ready",
+                                                                "provider",
+                                                                "model",
+                                                                "message",
+                                                                "runs_locally"
                                                             ]
                                                         }
                                                     },
@@ -3705,6 +4113,130 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
+            }
+        },
+        "/auth/forgot-password": {
+            "post": {
+                "operationId": "passwordReset.sendLink",
+                "tags": [
+                    "PasswordReset"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ForgotPasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "If an account uses that address, we\u2019ve sent it a link to choose a new password. Check your inbox, and your spam folder too."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/auth/reset-password": {
+            "post": {
+                "operationId": "passwordReset.reset",
+                "tags": [
+                    "PasswordReset"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResetPasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Your password has been changed. Sign in with your new password."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "security": []
             }
         },
         "/recruiter/jobs/{job}/applications": {
@@ -5426,6 +5958,91 @@
                 }
             }
         },
+        "/site": {
+            "get": {
+                "operationId": "v1.site",
+                "tags": [
+                    "Site"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "privacy_contact": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "activity_retention_days": {
+                                                    "type": "integer"
+                                                },
+                                                "session_minutes": {
+                                                    "type": "integer"
+                                                },
+                                                "ai_writing": {
+                                                    "type": "string",
+                                                    "description": "off: no AI writing. local: a model on this server. external: a hosted model, so\nresume text is sent to that provider. unknown: the AI service didn't answer.",
+                                                    "enum": [
+                                                        "unknown",
+                                                        "off",
+                                                        "local",
+                                                        "external"
+                                                    ]
+                                                },
+                                                "ai_provider": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "privacy_contact",
+                                                "activity_retention_days",
+                                                "session_minutes",
+                                                "ai_writing",
+                                                "ai_provider"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
         "/skills": {
             "get": {
                 "operationId": "skill.index",
@@ -5849,6 +6466,9 @@
                     "status": {
                         "type": "string"
                     },
+                    "email_verified": {
+                        "type": "boolean"
+                    },
                     "organization": {
                         "type": [
                             "object",
@@ -5890,6 +6510,7 @@
                     "email",
                     "role",
                     "status",
+                    "email_verified",
                     "created_at",
                     "last_seen_at",
                     "is_me"
@@ -6702,6 +7323,13 @@
                     "auth.login",
                     "auth.login_failed",
                     "auth.logout",
+                    "auth.password_reset_requested",
+                    "auth.password_reset",
+                    "auth.password_changed",
+                    "auth.email_verified",
+                    "account.profile_updated",
+                    "account.exported",
+                    "account.deleted",
                     "resume.uploaded",
                     "resume.replaced",
                     "resume.deleted",
@@ -6736,6 +7364,13 @@
                             "auth.login",
                             "auth.login_failed",
                             "auth.logout",
+                            "auth.password_reset_requested",
+                            "auth.password_reset",
+                            "auth.password_changed",
+                            "auth.email_verified",
+                            "account.profile_updated",
+                            "account.exported",
+                            "account.deleted",
                             "resume.uploaded",
                             "resume.replaced",
                             "resume.deleted",
@@ -6763,6 +7398,13 @@
                             "Signed in",
                             "Sign-in failed",
                             "Signed out",
+                            "Asked for a password reset link",
+                            "Chose a new password from an email link",
+                            "Changed their password",
+                            "Confirmed their email address",
+                            "Changed their name",
+                            "Downloaded their data",
+                            "Deleted their account",
                             "Uploaded a resume",
                             "Replaced a resume file",
                             "Deleted a resume",
@@ -6943,6 +7585,20 @@
                     "hidden"
                 ],
                 "title": "CandidateSkillResource"
+            },
+            "ForgotPasswordRequest": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "email"
+                ],
+                "title": "ForgotPasswordRequest"
             },
             "JobPostingRequest": {
                 "type": "object",
@@ -7285,6 +7941,33 @@
                 ],
                 "title": "RegisterRequest"
             },
+            "ResetPasswordRequest": {
+                "type": "object",
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    },
+                    "password": {
+                        "type": "string"
+                    },
+                    "password_confirmation": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "token",
+                    "email",
+                    "password",
+                    "password_confirmation"
+                ],
+                "title": "ResetPasswordRequest"
+            },
             "ResumeFileRequest": {
                 "type": "object",
                 "description": "A PDF upload (new resume or replacement). The type is checked three ways: the\nextension, the MIME type detected from the content, and the \"%PDF-\" signature itself.",
@@ -7452,6 +8135,40 @@
                 ],
                 "title": "Role"
             },
+            "UpdatePasswordRequest": {
+                "type": "object",
+                "properties": {
+                    "current_password": {
+                        "type": "string"
+                    },
+                    "password": {
+                        "type": "string"
+                    },
+                    "password_confirmation": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "current_password",
+                    "password",
+                    "password_confirmation"
+                ],
+                "title": "UpdatePasswordRequest"
+            },
+            "UpdateProfileRequest": {
+                "type": "object",
+                "description": "The name shown to hiring teams and in the header. The email address can't be changed yet.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 120
+                    }
+                },
+                "required": [
+                    "name"
+                ],
+                "title": "UpdateProfileRequest"
+            },
             "UserResource": {
                 "type": "object",
                 "properties": {
@@ -7471,6 +8188,9 @@
                             "recruiter",
                             "admin"
                         ]
+                    },
+                    "email_verified": {
+                        "type": "boolean"
                     },
                     "organization": {
                         "type": [
@@ -7502,6 +8222,7 @@
                     "name",
                     "email",
                     "role",
+                    "email_verified",
                     "organization",
                     "created_at"
                 ],

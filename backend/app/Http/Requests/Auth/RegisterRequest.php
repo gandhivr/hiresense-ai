@@ -19,7 +19,7 @@ class RegisterRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', Password::defaults()],
             'role' => ['required', Rule::in(Role::selfRegistrable())],
             'organization_name' => ['required_if:role,recruiter', 'nullable', 'string', 'max:160'],
         ];

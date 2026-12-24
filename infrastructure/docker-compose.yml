@@ -38,6 +38,20 @@ x-backend-env: &backend-env
   AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-90}
   # Allows the demo accounts and story (php artisan hiresense:demo-data). Your own computer only.
   HIRESENSE_DEMO_DATA: ${HIRESENSE_DEMO_DATA:-false}
+  # Who to contact about privacy, shown on /privacy. Empty: the page says to ask the site's admin.
+  HIRESENSE_PRIVACY_CONTACT: ${HIRESENSE_PRIVACY_CONTACT:-}
+  # Email: password links and address confirmations, sent by the worker. Without an SMTP server
+  # (MAIL_MAILER=log) they are written to the worker's storage/logs/mail.log instead; read them with
+  #   docker compose exec worker php artisan hiresense:mail-links
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_LOG_CHANNEL: mail
+  MAIL_SCHEME: ${MAIL_SCHEME:-}
+  MAIL_HOST: ${MAIL_HOST:-}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@hiresense.test}
+  MAIL_FROM_NAME: HireSense AI
 
 services:
   mariadb:
