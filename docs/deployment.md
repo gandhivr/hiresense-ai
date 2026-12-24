@@ -2,7 +2,7 @@
 
 This guide puts HireSense on a Linux server with Docker, behind HTTPS on your own domain. To run it on your own computer instead, see [infrastructure/README.md](../infrastructure/README.md).
 
-> **Not run yet.** Docker wasn't available where these files were written, so this setup has never been started. CI checks it on every push: it starts this exact setup with `DOMAIN=localhost` and runs the browser journeys over HTTPS (the `Docker stack` job in [ci.yml](../.github/workflows/ci.yml)). That needs the project on GitHub first. Until that job has passed, expect small fixes, and try a test domain before anything real. A real domain adds one thing CI can't test: getting a Let's Encrypt certificate.
+> **Tested in CI, not yet on a real server.** CI starts this exact setup on every push, with `DOMAIN=localhost`, and runs the browser journeys over HTTPS (the `Docker stack` job in [ci.yml](../.github/workflows/ci.yml)). It first passed on 24 December 2026. A real domain adds one thing CI can't test, getting a Let's Encrypt certificate, so try a test domain before anything real.
 
 ## How it fits together
 

@@ -6,7 +6,7 @@ Career and recruitment platform. Candidates see how their resume matches a job, 
 
 **Demo video:** [docs/media/hiresense-demo.webm](docs/media/hiresense-demo.webm) (1 min 49 s, no sound). Every person, company and resume in the video and screenshots is fictional.
 
-> **Status: version 1.0.** All eight phases in [PLAN.md](PLAN.md) are done. The Docker setup hasn't run anywhere yet. CI builds and tests it on every push, but the project hasn't been pushed to GitHub yet ([infrastructure/README.md](infrastructure/README.md)).
+> **Status: version 1.0.** All eight phases in [PLAN.md](PLAN.md) are done. CI builds and runs the Docker setup on every push, over HTTP and over HTTPS behind Caddy, and it passes ([infrastructure/README.md](infrastructure/README.md)). It hasn't been deployed to a real server yet.
 
 ## What it does
 

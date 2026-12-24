@@ -40,7 +40,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -65,8 +65,8 @@ jobs:
       run:
         working-directory: ai-service
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -87,8 +87,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -119,18 +119,18 @@ jobs:
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
           extensions: intl, zip, pdo_mysql, pcntl
           coverage: none
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: ai-service/requirements.txt
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -172,7 +172,7 @@ jobs:
 
       - name: Keep the test output
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-output
           retention-days: 7
@@ -194,8 +194,8 @@ jobs:
       run:
         working-directory: infrastructure
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -279,6 +279,19 @@ jobs:
           E2E_BASE_URL: http://localhost:8080
         run: npx playwright test
 
+      # A deploy stops the worker and scheduler before replacing them. If they ignore the stop
+      # signal, Docker waits out the whole limit (270 s for the worker) and then kills them.
+      - name: Worker and scheduler stop promptly
+        run: |
+          start=$(date +%s)
+          docker compose stop --timeout 60 worker scheduler
+          took=$(( $(date +%s) - start ))
+          echo "Stopped in ${took} s"
+          if [ "$took" -gt 20 ]; then
+            echo "::error::The worker and scheduler took ${took} s to stop, so they probably ignored the stop signal (see stop_signal in docker-compose.yml)."
+            exit 1
+          fi
+
       # Recreates the Laravel and nginx containers with the public-server settings and adds Caddy.
       - name: Switch to the public-server setup (HTTPS through Caddy)
         env:
@@ -334,7 +347,7 @@ jobs:
 
       - name: Keep the test output
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: docker-output
           retention-days: 7

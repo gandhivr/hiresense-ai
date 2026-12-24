@@ -112,6 +112,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    # The PHP Apache image stops with SIGWINCH (Apache's graceful stop), which PHP ignores, so
+    # Docker would wait the whole grace period below and then kill the worker. On SIGTERM,
+    # queue:work finishes the job it is on and exits. init: a tiny init process runs as PID 1
+    # and passes the signal on.
+    stop_signal: SIGTERM
+    init: true
     # Lets a running job (up to 250 s) finish when the stack stops.
     stop_grace_period: 270s
 
@@ -126,6 +132,10 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    # As for the worker. schedule:work has no SIGTERM handler, so it must not be PID 1, where
+    # an unhandled SIGTERM is ignored: with init, SIGTERM simply ends it.
+    stop_signal: SIGTERM
+    init: true
 
   # nginx: the React app plus /api and /sanctum passed to Laravel.
   frontend:

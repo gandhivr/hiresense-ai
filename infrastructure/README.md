@@ -1,6 +1,6 @@
 # Running HireSense with Docker
 
-> **Not run yet.** Docker wasn't installed on the machine these files were written on. Instead, CI runs them on every push (see [What CI checks](#what-ci-checks)), but the project hasn't been pushed to GitHub yet. Until that job has passed once, expect small fixes. What was checked without Docker is listed at the end.
+> **Tested in CI, not yet on a real server.** Docker wasn't installed on the machine these files were written on, so CI builds and runs them on every push instead (see [What CI checks](#what-ci-checks)). The first run passed on 24 December 2026. What was checked before that, without Docker, is listed at the end.
 
 The whole stack runs in containers, so you don't need XAMPP, PHP, Python or Node on your computer. Only the frontend publishes a port. The API, AI service and database are reachable only from inside the stack.
 
@@ -81,14 +81,15 @@ The `Docker stack` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml
    - Laravel sends no HSTS header over plain HTTP;
    - `hiresense:create-admin` creates the first admin, the way a real server does.
    Then all the browser journeys run against the containers, signed in as that admin.
-4. **Over HTTPS behind Caddy** (`docker-compose.prod.yml` with `DOMAIN=localhost`, so Caddy uses its own local certificate):
+4. **The worker and scheduler stop within 20 seconds,** as they must when a deploy replaces them. The PHP Apache image stops containers with SIGWINCH, which PHP ignores, so `docker-compose.yml` gives these two `stop_signal: SIGTERM` and `init: true`. Without that, the worker was killed only after its 270-second grace period, which made the first CI run's switch to HTTPS take 4.5 minutes.
+5. **Over HTTPS behind Caddy** (`docker-compose.prod.yml` with `DOMAIN=localhost`, so Caddy uses its own local certificate):
    - plain HTTP redirects to HTTPS;
    - HSTS and the CSP are sent;
    - port 8080 is closed;
    - the session and XSRF cookies are marked `Secure`;
    - Laravel sees the requests as HTTPS.
    Then the browser journeys run again.
-5. **If anything fails,** the container logs and the journeys' screenshots and traces are kept for a week, as the `docker-output` artifact of the run.
+6. **If anything fails,** the container logs and the journeys' screenshots and traces are kept for a week, as the `docker-output` artifact of the run.
 
 The one thing CI can't check is getting a real Let's Encrypt certificate, because that needs a real domain pointing at the server.
 
