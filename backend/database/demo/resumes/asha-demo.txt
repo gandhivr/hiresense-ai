@@ -1,0 +1,27 @@
+Asha Demo
+Junior Python Developer
+Example City, India | asha.demo@example.com | github.com/asha-demo
+
+SUMMARY
+Python developer with one year of experience building REST APIs and small data tools. I like clean, tested code and learning from code review.
+
+EXPERIENCE
+Junior Software Developer - Example Systems Pvt Ltd (Jun 2025 - Present)
+• Built and maintained REST API endpoints in FastAPI for an internal inventory service used by 40 staff.
+• Wrote SQL queries and migrations for a PostgreSQL database; added indexes that cut a slow report from 9 s to 1.5 s.
+• Wrote Pytest unit tests for every new endpoint and worked in Git feature branches with pull request reviews.
+• Packaged the service with Docker for the team's staging server.
+Software Development Intern - Example Systems Pvt Ltd (Jan 2025 - May 2025)
+• Cleaned and merged monthly sales spreadsheets with Pandas and produced a weekly summary report.
+
+PROJECTS
+Job Notes - Python, Django, Bootstrap
+- A Django web app for tracking job applications, with login, search and CSV export.
+Expense Tracker API - FastAPI, SQLite, Docker
+- REST API with JWT login, input validation and automated tests.
+
+SKILLS
+Python, FastAPI, Django, SQL, PostgreSQL, Git, Docker, Pandas, Pytest, HTML, CSS, JavaScript
+
+EDUCATION
+B.E. in Computer Engineering, Example Institute of Technology (2025), CGPA 8.4

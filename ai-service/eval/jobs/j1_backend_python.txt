@@ -1,0 +1,23 @@
+Backend Engineer (Python)
+Demo Logistics Co. is hiring a backend engineer to help scale our shipment tracking platform.
+
+What you'll do
+- Design, build and maintain REST APIs that partners use to track shipments
+- Write and optimise SQL queries and database schemas
+- Run background processing and keep services observable in production
+- Review code and mentor junior developers
+
+What we're looking for
+- 3+ years of professional experience with Python
+- Strong experience with Django or FastAPI
+- Solid understanding of relational databases, ideally PostgreSQL
+- Experience with Docker and CI/CD pipelines
+- Bachelor's degree in Computer Science or related field, or equivalent practical experience
+
+Nice to have
+- Celery, Redis or RabbitMQ
+- Kubernetes or AWS experience
+- Familiarity with GraphQL
+
+Benefits
+- Learning budget for courses on Go and Rust

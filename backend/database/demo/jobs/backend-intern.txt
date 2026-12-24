@@ -1,0 +1,18 @@
+Backend Engineer Intern (6 months, remote)
+An early-stage startup building software for small logistics companies.
+
+What you'll do:
+- Build REST API endpoints in Python with FastAPI
+- Write tests and fix bugs in our PostgreSQL-backed services
+- Help move our services into Docker containers
+
+Must have:
+- Python
+- FastAPI or Flask
+- SQL, ideally PostgreSQL
+
+Nice to have:
+- Docker
+- AWS
+- Redis
+- CI/CD with GitHub Actions

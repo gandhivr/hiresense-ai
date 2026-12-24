@@ -1,0 +1,50 @@
+# HireSense on a public server: the same stack as docker-compose.yml, with Caddy in front for
+# HTTPS. Read docs/deployment.md first, set DOMAIN in infrastructure/.env, then:
+#   cd infrastructure
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Needs Docker Compose 2.24 or later (for `!reset`). CI starts it with DOMAIN=localhost (Caddy's
+# own local certificate) and runs the browser journeys over HTTPS: the `docker` job in ci.yml.
+
+# Laravel's settings that differ from running on your own computer.
+x-prod-env: &prod-env
+  APP_URL: https://${DOMAIN:?Set DOMAIN in infrastructure/.env (see docs/deployment.md)}
+  FRONTEND_URL: https://${DOMAIN:?Set DOMAIN in infrastructure/.env}
+  SANCTUM_STATEFUL_DOMAINS: ${DOMAIN:?Set DOMAIN in infrastructure/.env}
+  # The session cookie is only ever sent over HTTPS.
+  SESSION_SECURE_COOKIE: "true"
+  # The demo accounts share one known password: never on a public server.
+  HIRESENSE_DEMO_DATA: "false"
+
+services:
+  backend:
+    environment: *prod-env
+  worker:
+    environment: *prod-env
+  scheduler:
+    environment: *prod-env
+
+  # nginx publishes no port here: only Caddy can reach it.
+  frontend:
+    ports: !reset []
+    volumes:
+      - ./frontend/forwarded.behind-https.conf:/etc/nginx/conf.d/00-forwarded.conf:ro
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in infrastructure/.env}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # the certificates: keep this volume
+      - caddy-config:/config
+    depends_on:
+      - frontend
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,10 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.7,<3
+pydantic-settings>=2.3,<3
+python-multipart>=0.0.9
+pdfplumber>=0.11,<1
+scikit-learn>=1.5,<2
+# Phase 6 (AI writing): httpx talks to Ollama; anthropic is only used when AI_LLM_PROVIDER=anthropic
+httpx>=0.27,<1
+anthropic>=1.17,<2

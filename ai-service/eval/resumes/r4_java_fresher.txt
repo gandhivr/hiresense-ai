@@ -1,0 +1,29 @@
+Rohan Testcase
+Final-year Computer Engineering student | rohan.testcase@example.com
+
+C A R E E R   O B J E C T I V E
+Entry-level Java developer looking to build reliable backend systems.
+
+1. Technical Skills
+Programming: Java, C, C++, Python
+Web & Backend: Spring Boot, Hibernate, REST, HTML, CSS
+Database: MySQL, Oracle
+Core subjects: Data Structures & Algorithms, OOPS, DBMS, Operating Systems, Computer Networks
+
+2. Academic Projects
+Library Management System (Java, Spring Boot, MySQL)
+- Built REST endpoints for issuing and returning books with JWT login and role checks.
+- Modelled 9 tables with Hibernate and wrote JUnit tests for the service layer.
+College Fest App (Team of 3)
+- Made a Go-to-market plan and a simple Android app for the college fest.
+
+3. Internship
+Summer Intern, Example Software Labs (May - Jul 2024)
+- Fixed bugs in a legacy servlet application and documented the build with Maven.
+
+4. Achievements
+- Solved 400+ problems on competitive programming platforms.
+- Member of the R&D club; finished a C-level presentation challenge.
+
+E D U C A T I O N
+B.Tech, Computer Engineering - Example Institute of Technology (CGPA 8.1)

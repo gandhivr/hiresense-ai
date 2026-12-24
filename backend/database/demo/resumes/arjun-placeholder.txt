@@ -1,0 +1,22 @@
+Arjun Placeholder
+Frontend Engineer
+arjun.placeholder@example.com | arjun-placeholder.dev | Example City
+
+ABOUT ME
+I build fast, accessible web interfaces and like to react quickly to user feedback.
+
+EXPERIENCE
+Frontend Engineer | Sample Travel Co. | 2022 - Present
+- Rebuilt the booking flow in React and TypeScript with Next.js, raising mobile conversion by 12%.
+- Created a shared component library in Storybook styled with Tailwind CSS.
+- Managed server state with TanStack Query and client state with Zustand, replacing Redux.
+- Wrote component tests with Jest and React Testing Library and end-to-end tests with Cypress.
+- Worked with designers in Figma to fix colour-contrast and keyboard issues (WCAG 2.1 AA).
+Web Developer Intern | Demo Digital Agency | 2021
+- Converted Figma mockups into responsive HTML/CSS pages and small jQuery widgets.
+
+SKILLS
+JS (ES6+), TypeScript, ReactJS, Next.js, HTML5, CSS3, Sass, Webpack, Vite, Git, GraphQL
+
+EDUCATION
+Bachelor of Computer Applications (BCA), Example College

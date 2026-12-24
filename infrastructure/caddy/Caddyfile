@@ -1,0 +1,21 @@
+# HTTPS in front of HireSense on a public server (docker-compose.prod.yml).
+#
+# Caddy gets and renews a free Let's Encrypt certificate for DOMAIN by itself, and redirects plain
+# HTTP to HTTPS. For that, DOMAIN's DNS record must point at this server, and ports 80 and 443
+# must be open to the internet. See docs/deployment.md.
+{$DOMAIN} {
+	# Browsers that have visited once will only use HTTPS here for a year.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# Resumes are at most 5 MB; nginx and PHP have the same kind of limit behind this.
+	request_body {
+		max_size 8MB
+	}
+
+	# nginx serves the app and passes /api and /sanctum to Laravel. Caddy sets X-Forwarded-For
+	# to the visitor's address, replacing whatever the browser sent.
+	reverse_proxy frontend:80
+}

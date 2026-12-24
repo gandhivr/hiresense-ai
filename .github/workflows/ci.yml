@@ -1,0 +1,344 @@
+# Runs on every push and pull request: each part's own tests, then the browser journeys against
+# the whole stack, both as developers run it and as the Docker containers a server runs.
+# Every database password and token here is a throwaway for this run only.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Laravel tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.2 is what XAMPP runs locally; 8.4 is what the Docker image runs.
+        php: ["8.2", "8.4"]
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: hiresense_test
+          MARIADB_USER: hiresense
+          MARIADB_PASSWORD: ci-only-password
+          MARIADB_ROOT_PASSWORD: ci-only-root-password
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, zip, pdo_mysql, pcntl
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      # Settings go into .env, not the job's environment: `php artisan test` reloads .env for PHPUnit.
+      - name: Configure
+        run: |
+          cp .env.example .env
+          sed -i 's|^DB_PASSWORD=.*|DB_PASSWORD=ci-only-password|' .env
+          php artisan key:generate
+      - name: Run the tests
+        run: php artisan test
+
+  ai-service:
+    name: AI service tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-service/requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run the tests
+        run: python -m pytest -q
+      # A report on the hand-labelled sample resumes; it prints numbers and doesn't fail the build.
+      - name: Matching accuracy on the labelled samples
+        run: python eval/run_eval.py
+
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Unit and component tests
+        run: npm test
+      - name: Type-check and build
+        run: npm run build
+
+  e2e:
+    name: Browser journeys
+    needs: [backend, ai-service, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: hiresense
+          MARIADB_USER: hiresense
+          MARIADB_PASSWORD: ci-only-password
+          MARIADB_ROOT_PASSWORD: ci-only-root-password
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: intl, zip, pdo_mysql, pcntl
+          coverage: none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-service/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          (cd backend && composer install --no-interaction --no-progress --prefer-dist)
+          python -m pip install -r ai-service/requirements.txt
+          (cd frontend && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
+
+      - name: Configure, migrate and add the demo accounts
+        working-directory: backend
+        run: |
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          echo "AI_TOKEN=$token" >> "$GITHUB_ENV"
+          cp .env.example .env
+          sed -i -e 's|^DB_PASSWORD=.*|DB_PASSWORD=ci-only-password|' \
+                 -e "s|^AI_SERVICE_TOKEN=.*|AI_SERVICE_TOKEN=$token|" .env
+          php artisan key:generate
+          php artisan migrate --seed --force
+
+      # The frontend is the production build, served with the same security headers as nginx
+      # (npm run preview:prod), so the journeys also fail on any Content-Security-Policy violation.
+      - name: Start the stack
+        run: |
+          (cd ai-service && AI_INTERNAL_TOKEN="$AI_TOKEN" AI_LLM_PROVIDER=none nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 > /tmp/ai-service.log 2>&1 &)
+          (cd backend && nohup php artisan serve --host=127.0.0.1 --port=8000 > /tmp/backend.log 2>&1 &)
+          (cd backend && nohup php artisan queue:work --sleep=1 --tries=3 --timeout=250 > /tmp/worker.log 2>&1 &)
+          (cd frontend && nohup npm run preview:prod > /tmp/frontend.log 2>&1 &)
+          for url in http://127.0.0.1:8001/health http://127.0.0.1:8000/up http://localhost:5173/; do
+            timeout 180 bash -c "until curl -sf $url > /dev/null; do sleep 2; done" || { echo "$url did not start"; exit 1; }
+          done
+
+      - name: Run the journeys
+        working-directory: frontend
+        run: npx playwright test
+
+      - name: Keep the test output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-output
+          retention-days: 7
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+            /tmp/*.log
+
+  # The Docker setup in infrastructure/, built and started the way a server runs it, then the same
+  # browser journeys against it: first over plain HTTP (docker-compose.yml), then over HTTPS behind
+  # Caddy (docker-compose.prod.yml). Caddy is given DOMAIN=localhost, so it uses its own local
+  # certificate instead of asking Let's Encrypt. Nobody's computer needs Docker for this.
+  docker:
+    name: Docker stack
+    needs: [backend, ai-service, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: infrastructure
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Docker and Compose versions
+        run: |
+          docker version --format 'Docker {{.Server.Version}}'
+          docker compose version
+
+      - name: Configure infrastructure/.env
+        run: |
+          app_key="base64:$(openssl rand -base64 32)"
+          db_password="$(openssl rand -hex 24)"
+          db_root_password="$(openssl rand -hex 24)"
+          ai_token="$(openssl rand -hex 32)"
+          for secret in "$app_key" "$db_password" "$db_root_password" "$ai_token"; do
+            echo "::add-mask::$secret"
+          done
+          cp .env.example .env
+          sed -i -e "s|^APP_KEY=.*|APP_KEY=$app_key|" \
+                 -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$db_password|" \
+                 -e "s|^DB_ROOT_PASSWORD=.*|DB_ROOT_PASSWORD=$db_root_password|" \
+                 -e "s|^AI_SERVICE_TOKEN=.*|AI_SERVICE_TOKEN=$ai_token|" .env
+
+      - name: Check both Compose files
+        run: |
+          docker compose config --quiet
+          DOMAIN=localhost docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+
+      - name: Build the images
+        run: docker compose build
+
+      - name: Start the stack
+        run: docker compose up -d --wait --wait-timeout 300
+
+      - name: Check the site over HTTP
+        run: |
+          base=http://localhost:8080
+          expect_status() {
+            got="$(curl -s -o /dev/null -w '%{http_code}' "${@:2}" || true)"
+            if [ "$got" != "$1" ]; then echo "Expected $1 from ${*:2}, got $got"; exit 1; fi
+          }
+          expect_status 200 "$base/"
+          expect_status 200 "$base/candidate/resumes"
+          expect_status 200 "$base/up"
+          expect_status 204 "$base/sanctum/csrf-cookie"
+          expect_status 401 -H 'Accept: application/json' "$base/api/v1/me"
+          if ! curl -sSI "$base/" | grep -qi '^content-security-policy:'; then
+            echo "The app is served without a Content-Security-Policy"; exit 1
+          fi
+          # Plain HTTP here, so Laravel must not ask browsers to insist on HTTPS.
+          if curl -sSI -H 'Accept: application/json' "$base/api/v1/me" | grep -qi '^strict-transport-security:'; then
+            echo "Laravel sent HSTS over plain HTTP"; exit 1
+          fi
+
+      # The way a real server gets its first admin (docs/deployment.md). Without a terminal the
+      # command generates the password and prints it once; it goes straight into a hidden variable.
+      - name: Create the first admin
+        run: |
+          if ! out="$(docker compose exec -T backend php artisan hiresense:create-admin \
+                --name='CI Admin' --email=admin@ci.hiresense.test --no-interaction --no-ansi 2>&1)"; then
+            printf '%s\n' "$out" | grep -v '^Password:'
+            exit 1
+          fi
+          password="$(printf '%s\n' "$out" | sed -n 's/^Password: //p' | tr -d '\r')"
+          if [ -z "$password" ]; then echo "create-admin printed no password"; exit 1; fi
+          echo "::add-mask::$password"
+          echo "E2E_ADMIN_EMAIL=admin@ci.hiresense.test" >> "$GITHUB_ENV"
+          echo "E2E_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Install the browser for the journeys
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Browser journeys over HTTP
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8080
+        run: npx playwright test
+
+      # Recreates the Laravel and nginx containers with the public-server settings and adds Caddy.
+      - name: Switch to the public-server setup (HTTPS through Caddy)
+        env:
+          DOMAIN: localhost
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait --wait-timeout 300
+
+      - name: Check the site over HTTPS
+        env:
+          DOMAIN: localhost
+        run: |
+          base=https://localhost
+          # -k: nothing trusts Caddy's local certificate. A real domain gets a public one.
+          if [ "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost/)" != "$base/" ]; then
+            echo "http://localhost/ does not redirect to $base/"; exit 1
+          fi
+          headers="$(curl -ksSI "$base/")"
+          for header in strict-transport-security content-security-policy; do
+            if ! printf '%s\n' "$headers" | grep -qi "^$header:"; then echo "No $header header over HTTPS"; exit 1; fi
+          done
+          # Only Caddy is reachable now: nginx no longer publishes port 8080.
+          if curl -s -o /dev/null --max-time 5 http://localhost:8080/; then echo "Port 8080 is still open"; exit 1; fi
+          # The session and XSRF cookies are only ever sent over HTTPS.
+          set_cookies="$(curl -ksS -D - -o /dev/null "$base/sanctum/csrf-cookie" | grep -i '^set-cookie:' || true)"
+          total="$(printf '%s\n' "$set_cookies" | grep -ci '^set-cookie:' || true)"
+          secure="$(printf '%s\n' "$set_cookies" | grep -ci '; secure' || true)"
+          if [ "$total" -lt 2 ] || [ "$secure" != "$total" ]; then
+            echo "Expected the session and XSRF cookies, both marked Secure. Got $total, $secure Secure:"
+            printf '%s\n' "$set_cookies" | cut -d= -f1
+            exit 1
+          fi
+          # Laravel itself must see HTTPS (nginx passes X-Forwarded-Proto: https), which makes it add
+          # its own HSTS header. Asked from inside nginx's container, because Caddy replaces that header.
+          if ! docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T frontend \
+                wget -S -O /dev/null http://127.0.0.1/sanctum/csrf-cookie 2>&1 \
+                | grep -qi 'strict-transport-security:.*includeSubDomains'; then
+            echo "Laravel doesn't see the request as HTTPS"; exit 1
+          fi
+
+      - name: Browser journeys over HTTPS
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: https://localhost
+          E2E_IGNORE_HTTPS_ERRORS: "1"
+        run: npx playwright test
+
+      - name: Collect the container logs
+        if: failure()
+        env:
+          DOMAIN: localhost
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml ps -a || true
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --no-color --timestamps > /tmp/docker-compose.log 2>&1 || true
+
+      - name: Keep the test output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-output
+          retention-days: 7
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+            /tmp/docker-compose.log

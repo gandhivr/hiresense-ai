@@ -1,0 +1,16 @@
+DevOps Engineer
+Qualifications
+- 4+ years in DevOps or SRE roles
+- Hands-on experience with AWS (EKS, RDS, IAM) and Terraform
+- Kubernetes and Helm in production; Argo CD preferred
+- CI/CD with GitHub Actions or Jenkins
+- Scripting in Bash or Python
+- Monitoring with Prometheus and Grafana (Datadog a plus)
+- Must hold a Certified Kubernetes Administrator (CKA) or AWS certification
+Responsibilities
+- Own infrastructure as code for all environments
+- Keep production clusters secure, patched and observable
+- Support developers with fast, reliable deployment pipelines
+Preferred
+- Experience with Ansible
+- Azure exposure

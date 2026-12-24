@@ -1,0 +1,1763 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "HireSense AI service",
+    "description": "Internal service for Laravel: reads resumes and job descriptions and explains how well they match.",
+    "version": "0.6.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/ping": {
+      "get": {
+        "summary": "Ping",
+        "operationId": "ping_internal_v1_ping_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Ping Internal V1 Ping Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/parse-resume": {
+      "post": {
+        "summary": "Parse Resume",
+        "operationId": "parse_resume_internal_v1_parse_resume_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_resume_internal_v1_parse_resume_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseResumeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/parse-job": {
+      "post": {
+        "summary": "Parse Job",
+        "operationId": "parse_job_internal_v1_parse_job_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseJobResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/match": {
+      "post": {
+        "summary": "Match Resume",
+        "operationId": "match_resume_internal_v1_match_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/llm/status": {
+      "get": {
+        "summary": "Llm Status",
+        "operationId": "llm_status_internal_v1_llm_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LLMStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/llm/interview-questions": {
+      "post": {
+        "summary": "Llm Interview Questions",
+        "operationId": "llm_interview_questions_internal_v1_llm_interview_questions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewQuestionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewQuestionsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/llm/resume-suggestions": {
+      "post": {
+        "summary": "Llm Resume Suggestions",
+        "operationId": "llm_resume_suggestions_internal_v1_llm_resume_suggestions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeSuggestionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeSuggestionsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/llm/recruiter-summary": {
+      "post": {
+        "summary": "Llm Recruiter Summary",
+        "operationId": "llm_recruiter_summary_internal_v1_llm_recruiter_summary_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecruiterSummaryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecruiterSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_parse_resume_internal_v1_parse_resume_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "The resume PDF"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_resume_internal_v1_parse_resume_post"
+      },
+      "BreakdownItem": {
+        "properties": {
+          "signal": {
+            "type": "string",
+            "enum": [
+              "required_skills",
+              "preferred_skills",
+              "relevant_experience",
+              "education"
+            ],
+            "title": "Signal"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          },
+          "applied_weight": {
+            "type": "number",
+            "title": "Applied Weight"
+          },
+          "included": {
+            "type": "boolean",
+            "title": "Included"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "points": {
+            "type": "number",
+            "title": "Points"
+          },
+          "max_points": {
+            "type": "number",
+            "title": "Max Points"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "signal",
+          "label",
+          "weight",
+          "applied_weight",
+          "included",
+          "value",
+          "points",
+          "max_points",
+          "detail"
+        ],
+        "title": "BreakdownItem"
+      },
+      "EducationRequirement": {
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "diploma",
+                  "bachelor",
+                  "master",
+                  "phd"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "equivalent_experience_ok": {
+            "type": "boolean",
+            "title": "Equivalent Experience Ok",
+            "default": false
+          },
+          "certifications": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Certifications"
+          },
+          "certifications_any_of": {
+            "type": "boolean",
+            "title": "Certifications Any Of",
+            "default": true
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "title": "EducationRequirement"
+      },
+      "Evidence": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Text"
+          },
+          "section": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Section"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "section"
+        ],
+        "title": "Evidence"
+      },
+      "Finding": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "title": "Skill"
+          },
+          "requirement": {
+            "type": "string",
+            "enum": [
+              "required",
+              "preferred"
+            ],
+            "title": "Requirement"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "weak",
+              "missing",
+              "unclear"
+            ],
+            "title": "Status"
+          },
+          "recognized": {
+            "type": "boolean",
+            "title": "Recognized"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via"
+          },
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "requirement",
+          "status",
+          "recognized",
+          "evidence",
+          "note"
+        ],
+        "title": "Finding"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "InterviewQuestion": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "technical",
+              "behavioural",
+              "scenario"
+            ],
+            "title": "Category"
+          },
+          "focus_type": {
+            "type": "string",
+            "enum": [
+              "skill",
+              "responsibility",
+              "general"
+            ],
+            "title": "Focus Type"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "strong_answer": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Strong Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "focus_type",
+          "focus",
+          "question",
+          "why",
+          "strong_answer"
+        ],
+        "title": "InterviewQuestion"
+      },
+      "InterviewQuestionsRequest": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/LLMJob"
+          },
+          "evidenced_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Evidenced Skills"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/SkillGap"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Gaps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job"
+        ],
+        "title": "InterviewQuestionsRequest"
+      },
+      "InterviewQuestionsResponse": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/LLMMeta"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "questions"
+        ],
+        "title": "InterviewQuestionsResponse"
+      },
+      "JobSkillOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "source"
+        ],
+        "title": "JobSkillOut"
+      },
+      "LLMJob": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "required_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Required Skills"
+          },
+          "preferred_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Preferred Skills"
+          },
+          "responsibilities": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibilities"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "title": "LLMJob"
+      },
+      "LLMMeta": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "dropped": {
+            "type": "integer",
+            "title": "Dropped",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "prompt_version",
+          "generated_at"
+        ],
+        "title": "LLMMeta"
+      },
+      "LLMStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "provider",
+          "model",
+          "ready",
+          "message"
+        ],
+        "title": "LLMStatus"
+      },
+      "MatchJob": {
+        "properties": {
+          "required_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Required Skills"
+          },
+          "preferred_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Preferred Skills"
+          },
+          "alternatives": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alternatives"
+          },
+          "responsibilities": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibilities"
+          },
+          "education_requirement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EducationRequirement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "title": "MatchJob"
+      },
+      "MatchRequest": {
+        "properties": {
+          "resume": {
+            "$ref": "#/components/schemas/MatchResume"
+          },
+          "job": {
+            "$ref": "#/components/schemas/MatchJob"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resume",
+          "job"
+        ],
+        "title": "MatchRequest"
+      },
+      "MatchResponse": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "score_label": {
+            "type": "string",
+            "title": "Score Label"
+          },
+          "score_version": {
+            "type": "string",
+            "title": "Score Version"
+          },
+          "taxonomy_version": {
+            "type": "string",
+            "title": "Taxonomy Version"
+          },
+          "breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            },
+            "type": "array",
+            "title": "Breakdown"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "relevance_pairs": {
+            "items": {
+              "$ref": "#/components/schemas/RelevancePair"
+            },
+            "type": "array",
+            "title": "Relevance Pairs"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "score_label",
+          "score_version",
+          "taxonomy_version",
+          "breakdown",
+          "findings",
+          "relevance_pairs",
+          "notes"
+        ],
+        "title": "MatchResponse"
+      },
+      "MatchResume": {
+        "properties": {
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeSkill"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Skills"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/MatchSection"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Sections"
+          },
+          "education": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResumeEducation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "MatchResume"
+      },
+      "MatchSection": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Type"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 60000,
+            "title": "Text"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "text"
+        ],
+        "title": "MatchSection"
+      },
+      "ParseJobRequest": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "title": "ParseJobRequest"
+      },
+      "ParseJobResponse": {
+        "properties": {
+          "parser_version": {
+            "type": "string",
+            "title": "Parser Version"
+          },
+          "taxonomy_version": {
+            "type": "string",
+            "title": "Taxonomy Version"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "required_skills": {
+            "items": {
+              "$ref": "#/components/schemas/JobSkillOut"
+            },
+            "type": "array",
+            "title": "Required Skills"
+          },
+          "preferred_skills": {
+            "items": {
+              "$ref": "#/components/schemas/JobSkillOut"
+            },
+            "type": "array",
+            "title": "Preferred Skills"
+          },
+          "alternatives": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "experience_min_years": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Min Years"
+          },
+          "responsibilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Responsibilities"
+          },
+          "education_requirement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EducationRequirement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "parser_version",
+          "taxonomy_version",
+          "title",
+          "required_skills",
+          "preferred_skills",
+          "alternatives",
+          "experience_min_years",
+          "responsibilities",
+          "education_requirement"
+        ],
+        "title": "ParseJobResponse"
+      },
+      "ParseResumeResponse": {
+        "properties": {
+          "parser_version": {
+            "type": "string",
+            "title": "Parser Version"
+          },
+          "taxonomy_version": {
+            "type": "string",
+            "title": "Taxonomy Version"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeSkill"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "education": {
+            "$ref": "#/components/schemas/ResumeEducation"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parser_version",
+          "taxonomy_version",
+          "page_count",
+          "sections",
+          "skills",
+          "education",
+          "warnings"
+        ],
+        "title": "ParseResumeResponse"
+      },
+      "RecruiterSummaryRequest": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/LLMJob"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryFinding"
+            },
+            "type": "array",
+            "maxItems": 120,
+            "title": "Findings"
+          },
+          "education": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResumeEducation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "findings"
+        ],
+        "title": "RecruiterSummaryRequest"
+      },
+      "RecruiterSummaryResponse": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/LLMMeta"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "strengths": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryStrength"
+            },
+            "type": "array",
+            "title": "Strengths"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryGap"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
+          "to_check": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "To Check"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "summary",
+          "strengths",
+          "gaps",
+          "to_check"
+        ],
+        "title": "RecruiterSummaryResponse"
+      },
+      "RelevancePair": {
+        "properties": {
+          "responsibility": {
+            "type": "string",
+            "title": "Responsibility"
+          },
+          "resume_line": {
+            "type": "string",
+            "title": "Resume Line"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "similarity": {
+            "type": "number",
+            "title": "Similarity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "responsibility",
+          "resume_line",
+          "section",
+          "similarity"
+        ],
+        "title": "RelevancePair"
+      },
+      "ResumeEducation": {
+        "properties": {
+          "highest_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "diploma",
+                  "bachelor",
+                  "master",
+                  "phd"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest Level"
+          },
+          "certifications": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Certifications"
+          }
+        },
+        "type": "object",
+        "title": "ResumeEducation"
+      },
+      "ResumeItem": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "page"
+        ],
+        "title": "ResumeItem"
+      },
+      "ResumeLine": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "section": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Section"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "section"
+        ],
+        "title": "ResumeLine"
+      },
+      "ResumeSection": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "heading",
+          "page",
+          "text",
+          "items"
+        ],
+        "title": "ResumeSection"
+      },
+      "ResumeSkill": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "strength": {
+            "type": "string",
+            "enum": [
+              "strong",
+              "weak"
+            ],
+            "title": "Strength"
+          },
+          "mentions": {
+            "type": "integer",
+            "title": "Mentions",
+            "default": 1
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "extracted",
+              "candidate"
+            ],
+            "title": "Source",
+            "default": "extracted"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "strength"
+        ],
+        "title": "ResumeSkill"
+      },
+      "ResumeSuggestionsRequest": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/LLMJob"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeLine"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Lines"
+          },
+          "listed_only": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Listed Only"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "lines"
+        ],
+        "title": "ResumeSuggestionsRequest"
+      },
+      "ResumeSuggestionsResponse": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/LLMMeta"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "suggestions"
+        ],
+        "title": "ResumeSuggestionsResponse"
+      },
+      "SkillGap": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Skill"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "weak",
+              "unclear"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "status"
+        ],
+        "title": "SkillGap"
+      },
+      "Suggestion": {
+        "properties": {
+          "original": {
+            "type": "string",
+            "title": "Original"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "rewrite": {
+            "type": "string",
+            "title": "Rewrite"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "original",
+          "section",
+          "rewrite",
+          "why"
+        ],
+        "title": "Suggestion"
+      },
+      "SummaryFinding": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Skill"
+          },
+          "requirement": {
+            "type": "string",
+            "enum": [
+              "required",
+              "preferred"
+            ],
+            "title": "Requirement"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "weak",
+              "missing",
+              "unclear"
+            ],
+            "title": "Status"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "requirement",
+          "status"
+        ],
+        "title": "SummaryFinding"
+      },
+      "SummaryGap": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "title": "Skill"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "weak",
+              "unclear"
+            ],
+            "title": "Status"
+          },
+          "point": {
+            "type": "string",
+            "title": "Point"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "status",
+          "point"
+        ],
+        "title": "SummaryGap"
+      },
+      "SummaryStrength": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "title": "Skill"
+          },
+          "point": {
+            "type": "string",
+            "title": "Point"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "point",
+          "evidence"
+        ],
+        "title": "SummaryStrength"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "description": "Shared secret: AI_INTERNAL_TOKEN in ai-service/.env (same value as AI_SERVICE_TOKEN in backend/.env).",
+        "in": "header",
+        "name": "X-Internal-Token"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8001",
+      "description": "Local; inside Docker it is http://ai-service:8001"
+    }
+  ]
+}

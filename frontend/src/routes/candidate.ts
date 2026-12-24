@@ -1,0 +1,13 @@
+// The candidate area's pages, downloaded together on the first visit to it (see App.tsx).
+export { CandidateDashboard } from '../pages/Dashboards'
+export { default as AnalysesPage } from '../pages/candidate/AnalysesPage'
+export { default as AnalysisPage } from '../pages/candidate/AnalysisPage'
+export { default as ApplicationPage } from '../pages/candidate/ApplicationPage'
+export { default as ApplicationsPage } from '../pages/candidate/ApplicationsPage'
+export { default as JobsBrowsePage } from '../pages/candidate/JobsBrowsePage'
+export { default as PracticePage } from '../pages/candidate/PracticePage'
+export { default as PracticeSetPage } from '../pages/candidate/PracticeSetPage'
+export { default as ResumeDetailPage } from '../pages/candidate/ResumeDetailPage'
+export { default as ResumesPage } from '../pages/candidate/ResumesPage'
+export { default as TargetsPage } from '../pages/candidate/TargetsPage'
+export { default as JobDetailPage } from '../pages/JobDetailPage'

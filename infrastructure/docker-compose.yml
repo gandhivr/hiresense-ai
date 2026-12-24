@@ -1,0 +1,155 @@
+# HireSense AI: the whole stack in containers. Set up infrastructure/.env first (README.md), then:
+#   cd infrastructure
+#   docker compose up --build
+# and open http://localhost:8080. Only the frontend publishes a port; everything else is internal.
+
+name: hiresense
+
+x-backend-build: &backend-build
+  context: ..
+  dockerfile: infrastructure/backend.Dockerfile
+
+# Laravel's settings for the API, worker and scheduler. Real values come from infrastructure/.env.
+x-backend-env: &backend-env
+  APP_NAME: HireSense AI
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?Set APP_KEY in infrastructure/.env (see infrastructure/README.md)}
+  APP_URL: http://localhost:${HTTP_PORT:-8080}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: info
+  DB_CONNECTION: mariadb
+  DB_HOST: mariadb
+  DB_PORT: "3306"
+  DB_DATABASE: hiresense
+  DB_USERNAME: hiresense
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in infrastructure/.env}
+  SESSION_DRIVER: database
+  QUEUE_CONNECTION: database
+  CACHE_STORE: database
+  FILESYSTEM_DISK: local
+  FRONTEND_URL: http://localhost:${HTTP_PORT:-8080}
+  SANCTUM_STATEFUL_DOMAINS: localhost:${HTTP_PORT:-8080},127.0.0.1:${HTTP_PORT:-8080}
+  # Only nginx (the frontend container) can reach the backend, so its forwarded headers are trusted.
+  TRUSTED_PROXIES: "*"
+  AI_SERVICE_URL: http://ai-service:8001
+  AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?Set AI_SERVICE_TOKEN in infrastructure/.env}
+  AI_SERVICE_TIMEOUT: "30"
+  AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-90}
+  # Allows the demo accounts and story (php artisan hiresense:demo-data). Your own computer only.
+  HIRESENSE_DEMO_DATA: ${HIRESENSE_DEMO_DATA:-false}
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MARIADB_DATABASE: hiresense
+      MARIADB_USER: hiresense
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in infrastructure/.env}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in infrastructure/.env}
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  ai-service:
+    build:
+      context: ..
+      dockerfile: infrastructure/ai-service.Dockerfile
+    restart: unless-stopped
+    environment:
+      AI_INTERNAL_TOKEN: ${AI_SERVICE_TOKEN:?Set AI_SERVICE_TOKEN in infrastructure/.env}
+      AI_LLM_PROVIDER: ${AI_LLM_PROVIDER:-none}
+      AI_OLLAMA_URL: ${AI_OLLAMA_URL:-http://ollama:11434}
+      AI_OLLAMA_MODEL: ${AI_OLLAMA_MODEL:-llama3.2}
+      AI_ANTHROPIC_API_KEY: ${AI_ANTHROPIC_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # Laravel API. Runs the database migrations when it starts.
+  backend:
+    build: *backend-build
+    image: hiresense/backend:local
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      RUN_MIGRATIONS: "1"
+    volumes:
+      - storage:/var/www/html/storage/app
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  # Reads resumes and runs analyses and AI writing in the background.
+  worker:
+    build: *backend-build
+    image: hiresense/backend:local
+    restart: unless-stopped
+    user: www-data
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=3", "--timeout=250"]
+    environment: *backend-env
+    volumes:
+      - storage:/var/www/html/storage/app
+    depends_on:
+      backend:
+        condition: service_healthy
+    # Lets a running job (up to 250 s) finish when the stack stops.
+    stop_grace_period: 270s
+
+  # Runs scheduled tasks, such as removing activity-log entries older than AUDIT_RETENTION_DAYS.
+  scheduler:
+    build: *backend-build
+    image: hiresense/backend:local
+    restart: unless-stopped
+    user: www-data
+    command: ["php", "artisan", "schedule:work"]
+    environment: *backend-env
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # nginx: the React app plus /api and /sanctum passed to Laravel.
+  frontend:
+    build:
+      context: ..
+      dockerfile: infrastructure/frontend.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Optional local language model for AI writing: docker compose --profile ollama up --build
+  # then: docker compose exec ollama ollama pull llama3.2   and set AI_LLM_PROVIDER=ollama.
+  ollama:
+    image: ollama/ollama
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  db-data:
+  # Uploaded resumes. Back this up together with db-data.
+  storage:
+  ollama-models:

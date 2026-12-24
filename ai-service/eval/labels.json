@@ -1,0 +1,94 @@
+{
+  "policy": [
+    "Labels were written by hand from the texts, before the parser was run on them. All people and companies are fictional.",
+    "Resume skills: every taxonomy skill the text says the candidate has, named, abbreviated, or in the same words in another form ('reviewed code' = Code Review). Skills only implied by others (PostgreSQL -> SQL) are not labelled. Skills outside the taxonomy (LINQ, RxJS) are not labelled.",
+    "strong: the skill appears in experience, projects or certifications, or (resume without headings) in a full sentence. Every other labelled skill is weak.",
+    "Job skills: required unless a cue (nice to have, a plus, preferred, ideally, advantage, exposure) or a Nice-to-have heading makes it preferred. Skills in responsibilities count as required. Either/or lists ('Redux or Zustand') label both. Benefits and About-us text are ignored.",
+    "best_fit: the resume a recruiter would rank first for the job; its estimated match should be the highest of the seven.",
+    "alternatives: either/or skill groups a recruiter would accept any one of ('Django or FastAPI', 'Celery, Redis or RabbitMQ').",
+    "Change log: taxonomy 2026.12.3 added 'Infrastructure as Code', so its mentions were labelled under the same policy (r5 'IaC & Config' in Skills: weak; j4 'Own infrastructure as code': required). The either/or groups were added at the same time. No other label was changed after running the parser."
+  ],
+  "resumes": {
+    "r1_backend_python": {
+      "education": "bachelor",
+      "strong": ["FastAPI", "REST API", "PostgreSQL", "Celery", "Redis", "GitHub Actions", "Pytest", "Docker", "Django",
+                 "Django REST Framework", "Unit Testing", "Code Review", "Python", "AWS"],
+      "weak": ["SQL", "JavaScript", "Bash", "MongoDB", "Git", "Nginx", "Postman", "Jira"]
+    },
+    "r2_data_analyst": {
+      "education": "bachelor",
+      "strong": ["Power BI", "DAX", "SQL", "Python", "Pandas", "Microsoft Excel", "A/B Testing", "Google Analytics",
+                 "Google Sheets", "Jupyter", "Seaborn", "Data Cleaning", "Data Visualization"],
+      "weak": ["Power Query", "Tableau", "NumPy", "Matplotlib", "R", "Statistics"]
+    },
+    "r3_frontend": {
+      "education": "bachelor",
+      "strong": ["React", "TypeScript", "Next.js", "Storybook", "Tailwind CSS", "TanStack Query", "Zustand", "Redux", "Jest",
+                 "React Testing Library", "Cypress", "Figma", "Web Accessibility", "HTML", "CSS", "jQuery",
+                 "Responsive Web Design"],
+      "weak": ["JavaScript", "Sass", "Webpack", "Vite", "Git", "GraphQL"]
+    },
+    "r4_java_fresher": {
+      "education": "bachelor",
+      "strong": ["Java", "Spring Boot", "MySQL", "REST API", "JWT", "Hibernate", "JUnit", "Android", "Maven"],
+      "weak": ["C", "C++", "Python", "HTML", "CSS", "Oracle Database", "Data Structures and Algorithms",
+               "Object-Oriented Programming", "Relational Databases", "Operating Systems", "Computer Networks"]
+    },
+    "r5_devops": {
+      "education": "diploma",
+      "strong": ["AWS", "Terraform", "Amazon EKS", "Amazon RDS", "Microservices", "Docker", "Helm", "Argo CD", "Prometheus",
+                 "Grafana", "Linux", "Ansible", "Bash", "Jenkins", "CI/CD", "GitLab CI", "Nginx", "Kubernetes"],
+      "weak": ["Amazon EC2", "Amazon S3", "AWS IAM", "AWS Lambda", "Microsoft Azure", "AWS CloudFormation", "Datadog",
+               "Python", "YAML", "Infrastructure as Code"]
+    },
+    "r6_ml_no_headings": {
+      "education": "master",
+      "strong": ["Machine Learning", "Natural Language Processing", "PyTorch", "Hugging Face", "FastAPI", "Docker",
+                 "Retrieval-Augmented Generation", "LangChain", "Vector Databases", "XGBoost", "scikit-learn", "MLflow"],
+      "weak": ["Python", "TensorFlow", "Pandas", "SQL", "Git"]
+    },
+    "r7_dotnet": {
+      "education": "master",
+      "strong": ["C#", "ASP.NET", "Entity Framework", "JWT", "OAuth", "T-SQL", "Microsoft SQL Server", "Azure DevOps",
+                 "Azure Functions", "Angular"],
+      "weak": [".NET", "Microsoft Azure", "TypeScript", "Git", "Scrum"]
+    }
+  },
+  "jobs": {
+    "j1_backend_python": {
+      "best_fit": "r1_backend_python",
+      "years": 3,
+      "education": "bachelor",
+      "required": ["REST API", "SQL", "Code Review", "Python", "Django", "FastAPI", "Relational Databases", "Docker", "CI/CD"],
+      "preferred": ["PostgreSQL", "Celery", "Redis", "RabbitMQ", "Kubernetes", "AWS", "GraphQL"],
+      "alternatives": [["Django", "FastAPI"], ["Celery", "Redis", "RabbitMQ"], ["Kubernetes", "AWS"]]
+    },
+    "j2_data_analyst": {
+      "best_fit": "r2_data_analyst",
+      "years": 1,
+      "education": "bachelor",
+      "required": ["Power BI", "SQL", "Microsoft Excel", "Statistics"],
+      "preferred": ["A/B Testing", "Python", "R"],
+      "alternatives": [["Python", "R"]]
+    },
+    "j3_frontend_react": {
+      "best_fit": "r3_frontend",
+      "years": 2,
+      "education": null,
+      "required": ["React", "TypeScript", "Figma", "Web Accessibility", "Responsive Web Design", "Unit Testing", "JavaScript",
+                   "HTML", "CSS", "Redux", "Zustand", "Git", "Code Review"],
+      "preferred": ["Next.js", "Tailwind CSS", "Jest", "React Testing Library", "Cypress", "Node.js", "REST API"],
+      "alternatives": [["Redux", "Zustand"], ["Jest", "React Testing Library", "Cypress"]]
+    },
+    "j4_devops": {
+      "best_fit": "r5_devops",
+      "years": 4,
+      "education": null,
+      "certifications": ["AWS", "Kubernetes"],
+      "required": ["DevOps", "AWS", "Amazon EKS", "Amazon RDS", "AWS IAM", "Terraform", "Kubernetes", "Helm", "CI/CD",
+                   "GitHub Actions", "Jenkins", "Bash", "Python", "Prometheus", "Grafana", "Infrastructure as Code"],
+      "preferred": ["Argo CD", "Datadog", "Ansible", "Microsoft Azure"],
+      "alternatives": [["GitHub Actions", "Jenkins"], ["Bash", "Python"]]
+    }
+  }
+}

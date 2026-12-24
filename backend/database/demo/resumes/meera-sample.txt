@@ -1,0 +1,25 @@
+Meera Sample
+Data Analyst | meera.sample@example.com | +91 90000 11111
+
+PROFILE
+Data analyst who turns messy sales and marketing data into clear weekly decisions.
+
+SKILLS
+SQL (window functions, CTEs) | Microsoft Excel (pivot tables, Power Query) | Power BI | Tableau
+Python (Pandas, NumPy, Matplotlib, Seaborn) | R | Statistics | A/B Testing | Google Analytics
+
+WORK EXPERIENCE
+Data Analyst, Example Home Goods (Aug 2022 - Present)
+• Built Power BI dashboards with DAX measures that the sales team uses in its Monday review.
+• Wrote SQL queries against a 40 GB orders database to find why repeat purchases fell in Q3.
+• Cleaned and merged survey exports in Python with Pandas, replacing a two-day manual Excel process.
+• Designed an A/B test for the checkout page and reported results with confidence intervals.
+Analytics Intern, Demo Marketing Studio (Spring 2022)
+• Tracked campaign performance in Google Analytics and summarised it in Google Sheets.
+
+PROJECTS
+City Bike Usage Study
+- Explored one year of fictional bike-share trips in a Jupyter notebook; visualised peak hours with Seaborn.
+
+EDUCATION
+B.Sc. Statistics, Example University - First Class

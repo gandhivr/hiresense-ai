@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Enums;
+
+/** Everything the activity log records. The value is stored; the label is what an admin reads. */
+enum AuditAction: string
+{
+    case Registered = 'auth.registered';
+    case LoggedIn = 'auth.login';
+    case LoginFailed = 'auth.login_failed';
+    case LoggedOut = 'auth.logout';
+
+    case ResumeUploaded = 'resume.uploaded';
+    case ResumeReplaced = 'resume.replaced';
+    case ResumeDeleted = 'resume.deleted';
+
+    case AnalysisRequested = 'analysis.requested';
+
+    case ApplicationSubmitted = 'application.submitted';
+    case ApplicationWithdrawn = 'application.withdrawn';
+    case ApplicationStageChanged = 'application.stage_changed';
+    case ApplicationNoteAdded = 'application.note_added';
+    case ApplicationResumeViewed = 'application.resume_viewed';
+
+    case JobCreated = 'job.created';
+    case JobUpdated = 'job.updated';
+    case JobPublished = 'job.published';
+    case JobClosed = 'job.closed';
+    case JobDeleted = 'job.deleted';
+
+    case AiRequested = 'ai.requested';
+
+    case UserSuspended = 'admin.user_suspended';
+    case UserReactivated = 'admin.user_reactivated';
+    case AdminCreated = 'admin.admin_created';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Registered => 'Created an account',
+            self::LoggedIn => 'Signed in',
+            self::LoginFailed => 'Sign-in failed',
+            self::LoggedOut => 'Signed out',
+            self::ResumeUploaded => 'Uploaded a resume',
+            self::ResumeReplaced => 'Replaced a resume file',
+            self::ResumeDeleted => 'Deleted a resume',
+            self::AnalysisRequested => 'Started a match analysis',
+            self::ApplicationSubmitted => 'Applied to a job',
+            self::ApplicationWithdrawn => 'Withdrew an application',
+            self::ApplicationStageChanged => 'Moved an application',
+            self::ApplicationNoteAdded => 'Added a note',
+            self::ApplicationResumeViewed => 'Opened an applicant’s resume',
+            self::JobCreated => 'Created a job',
+            self::JobUpdated => 'Edited a job',
+            self::JobPublished => 'Published a job',
+            self::JobClosed => 'Closed a job',
+            self::JobDeleted => 'Deleted a job',
+            self::AiRequested => 'Asked for AI writing',
+            self::UserSuspended => 'Suspended an account',
+            self::UserReactivated => 'Reactivated an account',
+            self::AdminCreated => 'Admin account created from the command line',
+        };
+    }
+
+    /** The part before the dot: auth, resume, analysis, application, job, ai or admin. */
+    public function area(): string
+    {
+        return strstr($this->value, '.', true);
+    }
+
+    /** @return list<string> */
+    public static function areas(): array
+    {
+        return array_values(array_unique(array_map(fn (self $a) => $a->area(), self::cases())));
+    }
+}

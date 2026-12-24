@@ -1,0 +1,21 @@
+Frontend Developer (React)
+Location: Remote (India)
+
+Key Responsibilities:
+• Build and maintain customer-facing features in React and TypeScript
+• Turn Figma designs into accessible, responsive pages
+• Write unit and end-to-end tests for new features
+• Improve page speed and Core Web Vitals
+
+Must Have:
+• 2-4 years of experience building web apps with React
+• Strong JavaScript, HTML and CSS fundamentals
+• Experience with state management (Redux or Zustand)
+• Comfortable with Git and code reviews
+
+Good to Have:
+• Next.js, Tailwind CSS
+• Testing with Jest, React Testing Library or Cypress
+• Basic knowledge of Node.js and REST APIs
+
+Perks: flexible hours, health insurance, annual learning budget.

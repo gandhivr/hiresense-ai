@@ -1,0 +1,18 @@
+Farah Example
+.NET Developer | farah.example@example.com
+
+PROFESSIONAL SUMMARY
+C# developer with 4 years of experience building line-of-business web apps on ASP.NET Core and Microsoft SQL Server.
+
+EXPERIENCE
+Software Developer, Sample Insurance Services (2020 - Present)
+• Built claims APIs in C# with ASP.NET Core and Entity Framework Core; added JWT and OAuth 2.0 sign-in.
+• Tuned T-SQL stored procedures on SQL Server, cutting the nightly batch from 3 hours to 40 minutes.
+• Moved the release pipeline to Azure DevOps and hosted the APIs on Azure Functions.
+• Built an Angular front end for claim handlers with RxJS and Angular Material.
+
+SKILLS
+C#, .NET 8, ASP.NET Core, Entity Framework, LINQ, SQL Server, T-SQL, Azure, Angular, TypeScript, xUnit, Git, Scrum
+
+EDUCATION
+MCA, Example University

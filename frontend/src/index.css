@@ -1,0 +1,258 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+
+/* ------------------------------------------------------------------
+   HireSense design tokens
+   brand  = electric violet (the job)     match = aqua teal (your evidence)
+   gap    = warm amber (what's missing)   ink   = deep night background
+------------------------------------------------------------------- */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+
+  --color-brand-50: #f4f2ff;
+  --color-brand-100: #ebe7ff;
+  --color-brand-200: #d6cfff;
+  --color-brand-300: #b7a9ff;
+  --color-brand-400: #937dff;
+  --color-brand-500: #7659ff;
+  --color-brand-600: #6440f6;
+  --color-brand-700: #5531da;
+  --color-brand-800: #4529b0;
+  --color-brand-900: #39258b;
+  --color-brand-950: #221556;
+
+  --color-match-200: #a5f3e4;
+  --color-match-300: #5eead4;
+  --color-match-400: #2dd4bf;
+  --color-match-500: #14b8a6;
+  --color-match-600: #0d9488;
+
+  --color-gap-300: #fcd34d;
+  --color-gap-400: #fbbf24;
+  --color-gap-500: #f59e0b;
+
+  --color-ink-700: #23264a;
+  --color-ink-800: #151833;
+  --color-ink-900: #0c0e22;
+  --color-ink-950: #06071a;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-fade-up: fade-up 0.7s var(--ease-out-expo) both;
+  --animate-fade-in: fade-in 1s ease both;
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-spin-slow: spin 18s linear infinite;
+  --animate-shimmer: shimmer 2.2s linear infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(18px); filter: blur(4px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-slate-50 font-sans text-slate-900;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-brand-400) 35%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+}
+
+/* Gradient text for display accents. */
+@utility text-gradient {
+  background: linear-gradient(100deg, var(--color-match-300), var(--color-brand-300) 55%, var(--color-brand-400));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Frosted glass panels (header, overlays). The prefixed property must come first: the build's CSS
+   minifier keeps only the last of the two, and Chrome and Edge ignore the -webkit- one. */
+@utility glass {
+  background: color-mix(in oklab, white 72%, transparent);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  backdrop-filter: saturate(160%) blur(14px);
+}
+@utility glass-dark {
+  background: color-mix(in oklab, var(--color-ink-900) 55%, transparent);
+  -webkit-backdrop-filter: saturate(140%) blur(16px);
+  backdrop-filter: saturate(140%) blur(16px);
+  border: 1px solid rgb(255 255 255 / 0.08);
+}
+
+/* Film grain overlay for dark sections (pure CSS/SVG, no image request). */
+@utility grain {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.07;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+/* Soft aurora wash behind the signed-in app. */
+@utility app-aurora {
+  background:
+    radial-gradient(60rem 28rem at 10% -10%, color-mix(in oklab, var(--color-brand-200) 55%, transparent), transparent 70%),
+    radial-gradient(50rem 24rem at 95% -5%, color-mix(in oklab, var(--color-match-200) 45%, transparent), transparent 70%),
+    var(--color-slate-50);
+}
+
+/* Scroll-reveal (see components/Reveal.tsx). */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.9s var(--ease-out-expo),
+    transform 0.9s var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal[data-visible="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+/* 3D tilt cards (see components/TiltCard.tsx). */
+.tilt {
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0);
+  transition: transform 0.4s var(--ease-out-expo), box-shadow 0.4s var(--ease-out-expo);
+  transform-style: preserve-3d;
+}
+.tilt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--glare, 0);
+  transition: opacity 0.4s ease;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.28), transparent 45%);
+}
+
+/* Score ring + meters that fill when their Reveal scrolls into view. */
+.score-arc {
+  stroke-dasharray: var(--arc-len);
+  stroke-dashoffset: var(--arc-len);
+  transition: stroke-dashoffset 1.8s var(--ease-out-expo) 0.35s;
+}
+.reveal[data-visible="true"] .score-arc {
+  stroke-dashoffset: var(--arc-off);
+}
+.meter-fill {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1.4s var(--ease-out-expo) calc(0.5s + var(--i, 0) * 120ms);
+}
+.reveal[data-visible="true"] .meter-fill {
+  transform: scaleX(var(--fill, 1));
+}
+
+/* Receding perspective grid under the hero. */
+.grid-floor {
+  background-image:
+    linear-gradient(to right, rgb(147 125 255 / 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(147 125 255 / 0.22) 1px, transparent 1px);
+  background-size: 64px 64px;
+  transform: perspective(520px) rotateX(62deg);
+  transform-origin: center top;
+  mask-image: linear-gradient(to bottom, transparent, black 30%, black 55%, transparent);
+  animation: grid-scroll 6s linear infinite;
+}
+@keyframes grid-scroll {
+  from { background-position: 0 0; }
+  to { background-position: 0 64px; }
+}
+
+/* CSS 3D gyroscope (components/Orb.tsx). */
+.orb-spin {
+  animation: orb-spin 22s linear infinite;
+}
+@keyframes orb-spin {
+  from { transform: rotateX(-18deg) rotateY(0deg); }
+  to { transform: rotateX(-18deg) rotateY(360deg); }
+}
+
+/* Work in progress (reading a resume, running an analysis): a light that sweeps along a track. */
+.sweep {
+  animation: sweep 1.8s var(--ease-out-expo) infinite;
+}
+@keyframes sweep {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(260%); }
+}
+
+/* Evidence quotes slide open. */
+.expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.45s var(--ease-out-expo);
+}
+.expand[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.expand > * {
+  overflow: hidden;
+}
+
+/* Everyone who asks the OS for less motion gets a calm, static UI. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  .tilt {
+    transform: none !important;
+  }
+  .score-arc {
+    stroke-dashoffset: var(--arc-off);
+  }
+  .meter-fill {
+    transform: scaleX(var(--fill, 1));
+  }
+}

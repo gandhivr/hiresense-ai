@@ -1,0 +1,30 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Secrets — never commit real env files
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Laravel (backend/ has its own .gitignore too)
+/backend/vendor/
+/backend/storage/app/private/
+
+# Uploaded resumes must never be committed
+*.uploaded.pdf

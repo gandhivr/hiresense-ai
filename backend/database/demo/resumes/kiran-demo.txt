@@ -1,0 +1,32 @@
+Kiran Demo
+Backend Developer
+Example City, India | kiran.demo@example.com | linkedin.com/in/kiran-demo | github.com/kiran-demo
+
+SUMMARY
+Backend developer with three years of experience designing REST APIs and data pipelines in Python. Comfortable owning a service from design to deployment.
+
+TECHNICAL SKILLS
+Languages: Python, SQL, JavaScript, Bash
+Frameworks: Django, Django REST Framework, FastAPI, Celery
+Databases: PostgreSQL, Redis, MongoDB
+Tools: Git, Docker, Nginx, Postman, Jira
+
+EXPERIENCE
+Software Engineer - Demo Freight Pvt Ltd (Jul 2023 - Present)
+• Designed and built REST APIs with FastAPI for shipment tracking, serving 2 million requests a day.
+• Moved slow reporting queries to PostgreSQL materialized views, cutting page load from 6 s to 900 ms.
+• Ran background jobs with Celery and Redis; added retries and dead-letter handling.
+• Set up GitHub Actions to run Pytest on every pull request and deploy Docker images.
+Junior Developer - Sample Retail Tech (Jun 2021 - Jun 2023)
+• Built an internal order dashboard with Django and Django REST Framework.
+• Wrote unit tests and reviewed code for a team of four.
+
+PROJECTS
+Rate Limiter Library - Python, Redis
+- Open-source token-bucket rate limiter with 95% test coverage.
+
+EDUCATION
+B.E. in Information Technology, Example Engineering College
+
+CERTIFICATIONS
+AWS Certified Developer - Associate

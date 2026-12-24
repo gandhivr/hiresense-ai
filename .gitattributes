@@ -1,0 +1,5 @@
+# Files that run or are read inside Linux containers keep Linux line endings on every checkout.
+*.sh text eol=lf
+*.Dockerfile text eol=lf
+infrastructure/** text eol=lf
+.github/** text eol=lf

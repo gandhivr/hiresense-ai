@@ -1,0 +1,242 @@
+# HireSense AI — Build Plan
+
+Source: `HireSense_AI_Project_Blueprint.pdf` (v1.0, Dec 2026). This file turns the blueprint into an ordered build plan for this machine.
+
+## Progress
+
+| Phase | Status |
+|---|---|
+| 0 Setup | ✅ Done (2026-12-22): toolchain, DBs `hiresense` + `hiresense_test`, git, monorepo skeleton, scope doc |
+| 1 Foundation | ✅ Done (2026-12-22): Sanctum SPA auth, roles, organizations, React login/register/dashboards, 14 backend tests passing, end-to-end sign-in verified through the Vite proxy |
+| 2 Jobs & resumes | ✅ Done (2026-12-22): 178-skill taxonomy shared by Python + Laravel, recruiter job lifecycle, candidate job targets, private PDF upload/view/replace/delete, 44 backend + 8 Python tests, 17-step end-to-end check |
+| Design pass | ✅ Done (2026-12-22): new visual identity (Instrument Serif + Inter, violet/teal/amber tokens in `frontend/src/index.css`), public landing page at `/`, live three.js "skill constellation" (lazy-loaded, pauses off-screen, still frame for reduced motion), split auth screens, redesigned app shell and dashboards. Checked in headless Edge at desktop and mobile sizes |
+| 3 AI service (core) | ✅ Done (2026-12-22): FastAPI with token, correlation ID and size/page limits. `parse-resume` (pdfplumber → sections → skills with evidence, page and strength), `parse-job` (required/preferred cues, either/or groups, years, responsibilities, education), `match` (scoring v1 with evidence, implied skills, breakdown, `score_version`). Taxonomy grew to 284 skills (v2026.12.3). Eval set of 7 resumes + 4 JDs: resume skills P 0.993 / R 0.979, best-fit resume ranked first for 4/4 jobs. 111 pytest tests pass, Laravel's 44 still pass. Contract and results: [docs/ai-service.md](docs/ai-service.md) |
+| 4 Integration | ✅ Done (2026-12-22): queued `ParseResume` (on upload/replace, retry endpoint) and `RunAnalysis` jobs with 3 tries and backoff; refused files fail at once with the service's message, outages fail after retries with a plain message. New tables `candidate_skills`, `analysis_runs`, `analysis_findings`; parser/taxonomy/score versions stored. Candidate skill review (mark "not right", add missed skills, restore). Report UI: estimate ring, breakdown, findings with evidence quotes, either/or handling, next steps, closest experience lines, "how it's calculated", history, dashboard. 67 backend tests, 112 Python tests. Browser walkthrough passed, including stopping the AI service (clean failure after ~38 s) and recovering |
+| 5 Recruitment workflow | ✅ Done (2026-12-22): tables `applications`, `application_notes`, `application_events`. A candidate applies to a published job with a read resume. The application keeps its own copy of the PDF and an estimate calculated from input frozen at that moment, so later edits to the resume or the job don't change it. Candidate pages: apply panel, "Applications" list, application page with a stage track, timeline, the resume sent, the same estimate the hiring team sees, and withdraw. Recruiter pages: applicants per job, listed in the order they applied (oldest or newest first, never by score), with stage filters and an evidence-coverage summary instead of a score. The applicant page has the full estimate, the resume copy, a stage control with an optional "why" note, append-only notes, and an activity log showing who did what. Org-scoped policies, dashboards and job lists show counts. 82 backend tests. Browser walkthrough of the §19 demo scenario (without interview questions) passed with fictional accounts |
+| 6 LLM features | ✅ Done (2026-12-23): one `LLMProvider` interface with three settings: `none` (default, features hidden), `ollama` (local `llama3.2`, resume text stays on the machine) and `anthropic` (Claude API through the official SDK, `claude-opus-5-5`, low effort, server-side refusal fallback). Endpoints `llm/status`, `interview-questions`, `resume-suggestions`, `recruiter-summary`, each with a JSON schema, id-based grounding, fact checks, one retry, and model + prompt version recorded. Laravel: `ai_generations` and `interview_questions` tables, queued `RunAiGeneration`, `AiFeatures` status, rate limits (6/min, 60/day). UI: "Prepare with AI" under an analysis (practice set and editable resume suggestions with copy and dismiss), Practice pages with practised ticks, practice from an application at the Interview stage, and the "Summary of the evidence" card for the hiring team. 94 backend tests, 131 Python tests (+3 live tests against Ollama, passing). Browser walkthrough with the real local model passed (20/21 at first, the miss was the test's timing; then 7/7 follow-up checks) |
+| 7 Hardening | ✅ Done (2026-12-23): rate limits on every API route (a 240/min baseline, plus named limits for sign-in, registration, uploads, analyses, AI writing, changes and admin), checked by a coverage test. Append-only `audit_logs` (ids, sizes and lengths, never content; 90-day pruning on a schedule). Admin area: system health, accounts with suspend/reactivate, activity log. Security headers on the API and CORS limited to the frontend. Docker Compose for the whole stack, not yet run because Docker isn't installed here. GitHub Actions CI. Playwright journeys for the §19 demo scenario plus access and admin checks. 119 backend tests, 28 Vitest tests, 7 Playwright journeys passing in Edge, also against the production build with nginx's Content-Security-Policy |
+| 8 Release | ✅ Done (2026-12-23), except a real deployment: fictional demo data (`php artisan hiresense:demo-data [--with-ai]`: 8 fictional candidates, 5 jobs from 2 recruiters, applications from Applied through Offer and Not selected, optional AI writing that can be retried), refused unless `HIRESENSE_DEMO_DATA=true`. `hiresense:create-admin` creates the first admin on a real server. Docs: [architecture](docs/architecture.md), [API](docs/api.md) + OpenAPI files for both services, [database and ERD](docs/database.md) (`hiresense:database-doc`), [deployment](docs/deployment.md). 19 screenshots and a 109-second captioned video from a separate demo database. Production overlay with Caddy (automatic HTTPS, HSTS, secure cookies). Pages now download per area: the main file dropped from 676 to 403 kB (198 to 125 kB compressed). 129 backend tests, 132 Python tests, 29 Vitest tests, 8 Playwright journeys passing, the journeys against the production build. Docker without Docker Desktop: a `Docker stack` CI job builds the containers, creates the first admin and runs the journeys over HTTP, then over HTTPS behind Caddy. It hasn't run yet, because the project isn't on GitHub yet |
+
+Changes from the original plan:
+- The blueprint's `jobs` table is named **`job_postings`** (model `JobPosting`) because Laravel's queue already uses `jobs`. The API path is still `/api/v1/jobs`.
+- `job_requirements` has no `importance` column yet; required vs preferred is enough for scoring v1.
+- The 5-page limit is enforced when the AI service reads the PDF (Phase 3/4), not at upload.
+- Backend tests use **PHPUnit** (Laravel 12's default), not Pest.
+- **Laravel Pint was removed** from dev dependencies because its download kept stalling on this network. Re-add later with `composer require --dev laravel/pint`.
+- **Scoring v1 additions** (Phase 3, see §6): listed-only skills get half credit; implied skills (PostgreSQL → SQL) count; either/or requirements ("Django or FastAPI") count once; unrecognised requirements are searched word for word and marked `unclear` instead of `missing`.
+- `resume_sections.section_type` also takes `header`, `achievements` and `other` (Phase 3).
+- **Either/or groups need no Laravel column** (Phase 4). `/match` now reads them from the job description when `alternatives` is omitted, and keeps only groups whose skills the job lists. So "Django or FastAPI" in a description works for recruiter postings without extra UI.
+- **Phase 4 privacy choices:**
+  - The resume header (name, contact lines) is stored but never sent to `/match`.
+  - Deleting a resume or a job target deletes the analyses that quote it.
+  - Replacing a resume file drops the corrections made to the old file.
+- **Skill corrections:** the candidate hides a found skill instead of deleting it, so its evidence comes back if they restore it. Skills they add have no evidence, so they count as listed only (half credit).
+- **Phase 5 design choices:**
+  - An application is a snapshot. It holds a copy of the resume file and the exact `/match` request (`analysis_runs.input`), so replacing or deleting resumes, or editing the job, never changes what the hiring team reviews. `analysis_runs.resume_id` became nullable for these; a candidate's own analyses still set it and still disappear with the resume.
+  - The estimate made for an application belongs to the application. It isn't in the candidate's analysis history and can't be deleted there. The candidate can read it on the application page (the same view the team has).
+  - Stages: `applied → reviewing → interview → offer`, plus `rejected` (the candidate sees "Not moving forward") and `withdrawn` (candidate only, final). The recruiter can move between any of the first five; every change is logged in `application_events` with who made it. Nothing moves automatically.
+  - The blueprint's `PATCH /applications/{id}/status` takes `{"stage": ..., "note": optional}`; the column is `stage`.
+  - Notes are internal and append-only (no edit or delete). Candidates never see notes or team members' names.
+  - Recruiter lists show skill coverage (an either/or requirement counts once), not the score, and sort only by date applied.
+  - One application per candidate per job; a withdrawn application can't be reopened by re-applying.
+- **Fixed in Phase 5:** "View PDF" links had `rel="noreferrer"`, so the browser sent no Referer, Sanctum treated the request as signed out, and Laravel tried to redirect to a missing `login` route (500). The links now send a same-origin Referer, and signed-out API requests always get a JSON 401.
+- **Phase 6 design choices:**
+  - **Provider:** you hadn't picked one, so the working default is Ollama with `llama3.2` (already on this laptop: free, private, offline). The Claude API is a one-line switch (`AI_LLM_PROVIDER=anthropic`) behind the same interface. Both are off by default.
+  - **The model only words things.** Facts go in with ids (`L1`, `Q1`, `R1`) that the JSON schema forces it to point at; the code fills in the real text. Rewrites that change a number or a skill are dropped. In real runs `llama3.2` twice misstated the evidence in a free-text recruiter paragraph (it called evidenced skills missing, then "limited"). So **the recruiter overview is now computed from the analysis**, and the model writes only short sentences, each checked and removed if it judges or contradicts the data.
+  - **Recruiter summary is a reading aid:** no score, ranking or advice; candidates never see it. Practice sets and suggestions belong to the candidate; suggestions quote the resume, so they go with their analysis.
+  - Interview practice is offered from any finished analysis, and on an application once it reaches the Interview stage.
+  - The queue worker's timeout went from 90 to 250 s (job timeout 240 s, `retry_after` 300 s) because a local model can take minutes.
+  - **Header change:** with a seventh candidate menu item ("Practice"), "Sign out" wrapped at desktop widths. The name text next to the avatar was removed; the avatar keeps the name as its accessible label and tooltip.
+- **Phase 7 design choices:**
+  - **Activity log, not a data copy.** `audit_logs` records who did what to which record, with ids, sizes and lengths, never content: no note text, file names, typed emails or passwords. Rows can't be updated, and `model:prune` removes them after `AUDIT_RETENTION_DAYS` (90). Writing an entry never blocks the action: if it fails, the action goes ahead and the error is logged.
+  - **The admin area is for running the system.** It has health, accounts (suspend/reactivate) and the activity log. Admins don't see resumes, analyses or notes. Admin accounts can't be suspended from it, and nobody can suspend themselves.
+  - **Suspension ends the session on its next request, with the reason** (`EnsureActiveAccount`, 401 "This account is suspended."). Deleting session rows was tried first, but then the browser only got a plain 401 and the sign-in page couldn't say why. A test fails if any signed-in route other than sign-out skips the check.
+  - **Rate limits:** a baseline on every route; changes and anything that calls the AI service have tighter limits of their own. A coverage test fails if a new route has neither.
+  - **Docker:** six services (nginx + built app, Laravel API, worker, scheduler, AI service, MariaDB, plus optional `ollama`), with only nginx publishing a port. PHP 8.4 in the image, because 8.2 leaves security support at the end of 2026; CI tests both. The build context is the repo root, so a root `.dockerignore` keeps `.env` files, uploaded resumes and dev caches out of images. Untested here; see `infrastructure/README.md` for what was checked without Docker.
+  - **CSP checked without Docker.** `npm run preview:prod` serves the built app with the exact headers from `infrastructure/frontend/security-headers.conf`, and the Playwright journeys fail on any policy violation. CI runs the journeys this way.
+- **Fixed in Phase 7:**
+  - `backend/routes/api.php` started with four spaces before `<?php`, so every API response began with 4 stray bytes. That broke 204 responses and resume PDFs through the Vite proxy (the E2E tests found it). A unit test now checks that every PHP file starts with `<?php`.
+  - CORS answered `Access-Control-Allow-Origin: *`; it now allows only `FRONTEND_URL`.
+- **Phase 8 design choices:**
+  - **Demo data has its own database.** Screenshots and the video come from `hiresense_demo`, never the dev database, which holds real test accounts. `hiresense:demo-data` adds to whatever database `.env` points at, so it refuses to run unless `HIRESENSE_DEMO_DATA=true` (off in Docker and in the production overlay). The seeder (three demo logins, one organization, three jobs) uses no model factories, so it doesn't need Faker and also works in the production image.
+  - **The first admin on a real server** comes from `php artisan hiresense:create-admin` (asks for a password, or generates one if left empty). It is logged in the activity log as done from the command line.
+  - **Demo AI writing can be retried.** A local model sometimes gives output the fact check rejects. The command then warns, keeps everything else, and a second `--with-ai` run writes only what is missing.
+  - **HTTPS:** `infrastructure/docker-compose.prod.yml` adds Caddy in front of nginx for certificates and HSTS, turns on secure cookies, and makes nginx pass on the real visitor address and `https`, so Laravel builds correct links and rate-limits per visitor.
+  - **Pages download per area** (sign-in, candidate, recruiter, admin; `frontend/src/routes/`). The landing page no longer carries the whole app. A page opened by its address shows a placeholder in the page area; a tab opened before a new release, whose files are gone, gets a "HireSense has been updated" screen with a reload button instead of a crash. three.js (about 550 kB) is the one file over Vite's 500 kB warning, so the limit is 600 kB with a note.
+- **Fixed in Phase 8:**
+  - **PDF bullets:** pdfplumber returns Helvetica's "•" as `(cid:127)`. It was turned into a space, so a role line merged into its first bullet and the AI rewrite of that bullet dropped the dates. A leading unknown glyph now counts as a bullet. On the demo resume, the estimate for the Python job went from 91 to 93.
+  - **The header blur was missing in the production build:** the CSS minifier keeps only the last of `backdrop-filter` and `-webkit-backdrop-filter`, and Chrome and Edge ignore the prefixed one. The prefixed one now comes first, and a journey checks the blur.
+  - **Signing in didn't return you to the page you asked for:** after sign-in, the guard on the sign-in page also redirected to the dashboard and overrode the form's redirect. The guard now redirects only users who were already signed in when the page opened. Two journeys check the return: a signed-out link to an application, and signing back in after a suspension.
+- **Fixed after Phase 5 (skill review):** the "Not right" button was unclear, and after a skill was hidden the panel jumped to the next skill, so clicking again in the same spot hid skill after skill (a real user hid 16 correct skills, including all 12 with evidence). Now: the button says "Leave out of matching" with a line on when to use it; the panel stays on that skill and offers "Put it back" in the same spot; the page updates from the server's reply right away; the group is "Left out by you" with "Put them all back" (`POST /resumes/{id}/skills/restore`).
+
+---
+
+## 1. Review of the idea
+
+**Verdict: strong portfolio project. Build it, but narrower and in a strict order.**
+
+What is good about it:
+- It solves a real, easy-to-explain problem (resume vs. job fit) for two user types.
+- It shows four separate skills: Laravel backend, Python/AI service, React frontend, and service-to-service integration.
+- The "explainable, evidence-based, human decides" approach sets it apart from the usual "ATS score" clones, and it is safer to talk about in interviews.
+
+Changes I recommend to the blueprint:
+
+| # | Change | Why |
+|---|--------|-----|
+| 1 | **Core loop first, nothing else**: auth → job description → resume upload → parse → explainable match report. | Three codebases is a lot for one person. A finished core loop is worth more than ten half-built modules. |
+| 2 | **Matching is deterministic; the LLM is added later and is optional.** The app must work fully with no API key. | Cheaper and testable, and the demo can't break because of an LLM outage. The LLM only writes explanations, suggestions and interview questions. |
+| 3 | **Use scikit-learn for a real purpose**: TF-IDF similarity between job responsibilities and resume experience/project bullets (the 20% "relevant experience" signal). | The blueprint lists scikit-learn in the stack but gives it no job. This gives it one you can explain honestly. |
+| 4 | **Skill taxonomy is the heart of the system**: one `skills.json` (canonical name, category, aliases) used by both Python and the Laravel seeder. | Matching quality depends on it more than on any model. |
+| 5 | **Use `pdfplumber` (MIT licence) for PDF text, not PyMuPDF (AGPL).** No OCR in v1. | Avoids licence problems; OCR is a later phase in the blueprint anyway. |
+| 6 | **Admin module becomes minimal** (seeded admin user, users list, audit log view). | The blueprint's admin journey (retention config, service health dashboards) is out of proportion for an MVP. |
+| 7 | **No Docker/Redis needed to start.** Use XAMPP MariaDB, Laravel's `database` queue driver, and a private local disk. Add Docker in the hardening phase. | Neither is installed; this removes setup friction now. |
+
+## 2. This machine (checked 2026-12-21)
+
+| Tool | Status | Action |
+|------|--------|--------|
+| PHP | 8.2.12 in `C:\xampp\php`, **not on PATH**; `zip`, `intl`, `sodium` extensions off | Add to PATH, enable `zip` + `intl` in `php.ini` |
+| Composer | **missing** | Install (Composer-Setup.exe, point it at `C:\xampp\php\php.exe`) |
+| MySQL | MariaDB 10.4 in `C:\xampp\mysql`, not on PATH | Start from XAMPP control panel; create DB `hiresense` |
+| Node / npm | v26.13.1 | OK |
+| Python | 3.12.10 | OK — use a venv in `ai-service/` |
+| Git | 2.56 | OK — `git init` the project |
+| Docker, Redis | missing | Not needed until Phase 7 |
+
+PHP 8.2 limits us to **Laravel 12** (newer Laravel needs PHP 8.3+). That is fine for this project. Upgrade PHP later if you want the newest Laravel.
+
+## 3. Technical decisions
+
+| Area | Decision |
+|------|----------|
+| Repo | Monorepo in this folder: `backend/`, `frontend/`, `ai-service/`, `docs/`, `infrastructure/` |
+| Backend | Laravel 12 REST API, `/api/v1/...`, Sanctum **SPA cookie auth** (no tokens in localStorage), Policies for ownership, Form Requests for validation, API Resources for responses |
+| Roles | `candidate`, `recruiter`, `admin`: a `role` column plus Policies/Gates (no package needed) |
+| Frontend | Vite + React + TypeScript, React Router, TanStack Query, Tailwind CSS, react-hook-form + zod. Vite dev proxy to Laravel so cookies stay same-origin |
+| AI service | FastAPI + Pydantic v2, `pdfplumber`, scikit-learn, pytest. Bound to `127.0.0.1`, protected by a shared `X-Internal-Token` header and an `X-Correlation-ID` |
+| File flow | Laravel stores the PDF on a private disk (`storage/app/private`) and sends the bytes to FastAPI as multipart. Python never touches Laravel's disk |
+| Async | Laravel `database` queue + `php artisan queue:work`. Frontend polls `GET /analyses/{id}` |
+| LLM | Behind one `LLMProvider` interface in Python, used only for AI writing (Phase 6), never for matching. `AI_LLM_PROVIDER` is `none`, `ollama` or `anthropic`; off by default, and the features hide cleanly when off |
+| Tests | Laravel: PHPUnit feature + unit tests. Python: pytest + labelled evaluation set. Frontend: Vitest. E2E: Playwright (Phase 7) |
+| API docs | FastAPI gives OpenAPI for free; Laravel via `dedoc/scramble` (auto-generated OpenAPI) |
+
+## 4. Repository layout
+
+```
+Laraver Resume Paraser/            (repo root; rename to hiresense-ai later if you like)
+├── backend/          Laravel 12 API
+├── frontend/         React + TS (Vite)
+├── ai-service/       FastAPI
+│   ├── app/          routers, parsing/, matching/, llm/, schemas.py
+│   ├── data/skills.json      ← single source of skill taxonomy
+│   └── tests/        unit tests + eval/ (sample resumes, JDs, expected labels)
+├── docs/             architecture diagram, ERD, decisions, API notes
+├── infrastructure/   Docker Compose, Dockerfiles, nginx and Apache config (Phase 7)
+├── .github/workflows/ci.yml   CI (Phase 7)
+├── PLAN.md
+└── README.md
+```
+
+## 5. Build phases
+
+Each phase ends with something you can run and show. **Phases 0–4 = first milestone (the core loop).** Stop and polish there before moving on.
+
+### Phase 0 — Setup
+- Install Composer, fix PHP PATH and extensions, start MariaDB, create `hiresense` DB.
+- `git init`, `.gitignore`, `.env.example` files, README skeleton.
+- Write `docs/mvp-scope.md`: user stories and acceptance criteria for the core loop.
+- **Done when:** `php -v`, `composer -V`, `npm -v`, `python -V` all work from a fresh terminal.
+
+### Phase 1 — Foundation
+- Laravel 12 API project, Sanctum SPA auth: register (choose candidate/recruiter), login, logout, `GET /me`.
+- Migrations: `users`, `organizations`, `organization_members`, `candidate_profiles`.
+- React shell: login/register pages, protected routes, separate candidate and recruiter dashboards (empty).
+- Seeders: demo admin, candidate, recruiter.
+- **Done when:** a candidate and a recruiter can each log in and land on their own dashboard; feature tests cover auth and role checks.
+
+### Phase 2 — Jobs & resumes
+- Migrations: `jobs`, `job_requirements`, `skills`, `skill_aliases`, `resumes`, `resume_sections`.
+- Recruiter: create / edit / publish / close jobs (list required and preferred skills).
+- Candidate: upload PDF (content-type checked, max 5 MB), list, delete, replace. Private storage, download only through an authorized route.
+- Candidate can also paste a job description that has no posting (a "personal job target").
+- **Done when:** recruiter publishes a job, candidate uploads a resume, and another candidate cannot access it (IDOR test).
+
+### Phase 3 — AI service (core)
+- FastAPI skeleton: `GET /health`, token middleware, correlation ID, payload/page limits.
+- `skills.json`: about 250 skills with aliases (e.g. `JS → JavaScript`, `Postgres → PostgreSQL`), matcher safe for `C++`, `C#`, `.NET`, `Node.js`.
+- `POST /internal/v1/parse-resume`: pdfplumber text with page numbers → normalize → section detection (heading rules) → skills with evidence snippet + section + page.
+- `POST /internal/v1/parse-job`: title, required vs preferred (cue phrases like "must", "required", "nice to have", "bonus"), years of experience, responsibilities.
+- `POST /internal/v1/match`: scoring v1 (§6), evidence for every matched skill, "not found / unclear" list, breakdown, `score_version`.
+- Evaluation set: 5–8 fictional resumes + 3–4 JDs with hand-labelled skills; a script reports extraction precision/recall.
+- **Done when:** pytest is green and the eval script prints precision/recall for the sample set.
+
+### Phase 4 — Integration (end of first milestone)
+- Migrations: `analysis_runs`, `analysis_findings`, `candidate_skills`.
+- Upload triggers a queued `ParseResume` job → Python → stores sections + skills → candidate reviews and **corrects** extracted skills.
+- `POST /analyses` queues `RunAnalysis` → Python `/match` → stores run + findings. Timeouts, retries with backoff, `failed` status with a readable message.
+- Analysis report UI: score shown as an estimate with its breakdown, matched skills with evidence quotes, missing/unclear skills, "how this score is calculated" panel, history of past runs.
+- **Done when:** the full core loop works in the browser, and stopping the Python service shows a clean failure instead of a crash.
+
+### Phase 5 — Recruitment workflow
+- `applications`, `application_notes`. Candidate applies with a chosen resume; status timeline.
+- Recruiter: applicant list per job (filter by stage), open resume + analysis, add notes, move stage (`applied → reviewing → interview → offer / rejected`).
+- Policies: recruiters see only applications for their organization's jobs.
+- **Done when:** the blueprint's demo scenario (§19) works end to end without the interview step.
+
+### Phase 6 — LLM features (optional: a local model or an API key)
+- `LLMProvider` interface, JSON-schema-validated output, one retry on malformed output, redact email/phone before sending, record model + prompt version.
+- Interview questions (technical / behavioural / scenario) → `interview_questions`, saved practice sets.
+- Resume improvement suggestions that keep the facts unchanged; recruiter summary that cites evidence and marks uncertainty.
+- Prompt-injection test: a resume containing "ignore previous instructions…" must not change the output.
+- **Done when:** the features work with a key and are hidden or disabled cleanly without one.
+
+### Phase 7 — Hardening
+- Rate limits (login, upload, analysis, LLM), `audit_logs` + minimal admin screens.
+- Docker Compose (mysql, backend, worker, ai-service, frontend), GitHub Actions CI (Pest, pytest, Vitest, lint).
+- Playwright E2E for the candidate and recruiter journeys.
+
+### Phase 8 — Release
+- Fictional demo data + seeders, OpenAPI docs, architecture diagram + ERD in `docs/`, screenshots, short demo video, deployment.
+
+## 6. Scoring method v1 (deterministic, explainable)
+
+```
+required  = matched_required  / total_required        (weight 0.50)
+preferred = matched_preferred / total_preferred       (weight 0.20)
+relevance = mean of top-3 TF-IDF cosine similarities between
+            JD responsibilities and resume experience/project bullets,
+            rescaled to 0–1                            (weight 0.20)
+education = 1 / 0.5 / 0 only if the JD states an education or
+            certification requirement                 (weight 0.10)
+
+Weights of empty signals are spread across the others proportionally.
+score = round(100 × weighted sum)   → shown as "estimated match", never pass/fail
+```
+
+- A skill counts as "matched" only with an evidence snippet. A skill found only in the Skills list (not in experience or projects) is marked **weakly evidenced** and gets half credit (`weak_credit = 0.5`).
+- Implied skills count with the implying skill's evidence (`ai-service/data/implied_skills.json`). Either/or requirements count once, with the best member's credit. "Any of" certification requirements are met by one.
+- Relevance "rescaled to 0–1" means `min(1, mean / 0.45)`. On the eval set, best-fit pairs score 0.30–0.41 and the rest score 0.24 or less.
+- Weights live in `ai-service/app/matching/scoring.py` (`VERSIONS`) with a `score_version` stored on every run.
+- Never used: name, photo, age, gender, address, or any other protected trait.
+
+## 7. Database
+
+Follow blueprint §10. Small additions:
+- `job_postings` (blueprint's `jobs`): `created_by`, `experience_min_years`, `published_at`, `closed_at`.
+- `skill_aliases`: `is_exact` for forms that only count with exact capitalisation (e.g. "Go", "React").
+- `job_requirements`: `raw_text` (the original phrase from the JD).
+- `analysis_runs`: `user_id`, `score`, `score_breakdown` (JSON), `error_message`, `completed_at`.
+- `analysis_findings`: `section_type`, `page_reference`, `strength` (`strong` / `weak` / `missing`).
+- Personal (non-posted) JDs: `jobs.organization_id` nullable + `owner_user_id`, `status = 'private'`.
+
+## 8. Decisions needed from you before Phase 0
+
+1. **LLM provider for Phase 6:** settled in Phase 6 as Ollama by default with the Claude API as a switch (see the Phase 6 design choices above). Change `AI_LLM_PROVIDER` if you prefer otherwise.
+2. **PHP:** stay on XAMPP PHP 8.2 with Laravel 12 (recommended, no extra setup), or upgrade PHP first.
+3. **Installing Composer and editing `php.ini`/PATH:** do it yourself or let me guide/run the commands.
+4. **Folder name:** keep `Laraver Resume Paraser` as the repo root, or create `hiresense-ai/` inside it.
+
+## 9. Out of scope for v1
+
+DOCX resumes, OCR, multilingual parsing, SSO/MFA, email/calendar integration, job-board imports, team collaboration, billing, any automatic accept/reject or candidate ranking.

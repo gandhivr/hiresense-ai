@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Enums\AiGenerationKind;
+use App\Enums\AnalysisStatus;
+use App\Models\AiGeneration;
+use App\Models\InterviewQuestion;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin AiGeneration */
+class AiGenerationResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        $done = $this->status === AnalysisStatus::Completed;
+        $content = $this->content ?? [];
+        $dismissed = $this->dismissed ?? [];
+
+        return [
+            'id' => $this->id,
+            'kind' => $this->kind->value,
+            'status' => $this->status->value,
+            'job_title' => $this->job_title,
+            'analysis_id' => $this->analysis_run_id,
+            'application_id' => $this->application_id,
+            // Who wrote it, shown next to the text: AI-written content is always labelled.
+            'model' => $done ? [
+                'provider' => $this->provider,
+                'name' => $this->model,
+                'prompt_version' => $this->prompt_version,
+                'runs_locally' => $this->provider === 'ollama',
+            ] : null,
+            'error_message' => $this->error_message,
+            'created_at' => $this->created_at?->toIso8601String(),
+            'completed_at' => $this->completed_at?->toIso8601String(),
+            'questions_count' => $this->whenCounted('questions'),
+            'practiced_count' => $this->whenCounted('practiced'),
+            'questions' => $this->whenLoaded('questions', fn () => $this->questions->map(fn (InterviewQuestion $q) => [
+                'id' => $q->id,
+                'category' => $q->category,
+                'focus_type' => $q->focus_type,
+                'focus' => $q->focus,
+                'question' => $q->question,
+                'why' => $q->why,
+                'strong_answer' => $q->strong_answer ?? [],
+                'practiced' => $q->practiced_at !== null,
+            ])->values()),
+            'suggestions' => $this->when(
+                $done && $this->kind === AiGenerationKind::ResumeSuggestions,
+                fn () => collect($content['suggestions'] ?? [])->map(fn ($s, $i) => $s + [
+                    'index' => $i,
+                    'dismissed' => in_array($i, $dismissed, true),
+                ])->values(),
+            ),
+            'summary' => $this->when(
+                $done && $this->kind === AiGenerationKind::RecruiterSummary,
+                fn () => [
+                    'text' => $content['summary'] ?? '',
+                    'strengths' => $content['strengths'] ?? [],
+                    'gaps' => $content['gaps'] ?? [],
+                    'to_check' => $content['to_check'] ?? [],
+                ],
+            ),
+            // Items the model wrote that failed the fact checks and were left out.
+            'dropped' => $this->when($done && $this->kind !== AiGenerationKind::InterviewQuestions, fn () => (int) ($content['dropped'] ?? 0)),
+        ];
+    }
+}

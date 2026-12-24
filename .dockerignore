@@ -1,0 +1,33 @@
+# The Docker build context is the whole repository (see infrastructure/docker-compose.yml).
+# Send only what the images need. Secrets and uploaded files must never reach an image.
+
+# Secrets: real env files stay on the machine that has them
+**/.env
+**/.env.*
+!**/.env.example
+
+# Uploaded resumes, logs and caches from local development
+backend/storage/app/**
+backend/storage/logs/**
+backend/storage/framework/**
+backend/bootstrap/cache/*.php
+
+# Installed dependencies: each image installs its own
+**/node_modules
+**/.venv
+backend/vendor
+
+# Build output, test output and tooling
+**/__pycache__
+**/.pytest_cache
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+backend/tests
+ai-service/tests
+ai-service/eval
+**/.git
+.github
+docs
+/*.pdf
+infrastructure/.env

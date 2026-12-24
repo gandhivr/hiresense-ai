@@ -1,0 +1,97 @@
+import { stageLabel, type Stage } from '../applications/hooks'
+import type { AuditEntry } from './hooks'
+
+/** Names for the log's areas, in the order the filter shows them. */
+export const AREA_LABEL: Record<string, string> = {
+  auth: 'Sign-in',
+  resume: 'Resumes',
+  analysis: 'Analyses',
+  application: 'Applications',
+  job: 'Jobs',
+  ai: 'AI writing',
+  admin: 'Admin',
+}
+
+const REASON: Record<string, string> = {
+  wrong_password: 'Wrong password',
+  unknown_account: 'No account with that email',
+  suspended: 'Account is suspended',
+}
+
+const AI_KIND: Record<string, string> = {
+  interview_questions: 'Interview practice',
+  resume_suggestions: 'Resume wording',
+  recruiter_summary: 'Evidence summary',
+}
+
+const SUBJECT: Record<string, string> = {
+  user: 'Account',
+  resume: 'Resume',
+  application: 'Application',
+  job_posting: 'Job',
+  analysis_run: 'Analysis',
+  ai_generation: 'AI writing',
+}
+
+const STAGES = new Set<string>(['applied', 'reviewing', 'interview', 'offer', 'rejected', 'withdrawn'])
+const stage = (s: unknown) => (typeof s === 'string' && STAGES.has(s) ? stageLabel(s as Stage, 'team') : String(s))
+
+/** What an entry was about, e.g. "Account: Kiran Demo" or "Application #12". */
+export function subjectLabel(subject: AuditEntry['subject']): string | null {
+  if (!subject) return null
+  const kind = SUBJECT[subject.type] ?? subject.type
+  if (subject.type === 'user' && subject.name) return `${kind}: ${subject.name}`
+  return subject.id === null ? kind : `${kind} #${subject.id}`
+}
+
+/** Who did it: a person, someone who wasn't signed in, or the system. */
+export function actorLabel(entry: Pick<AuditEntry, 'actor' | 'action' | 'actor_role'>): string {
+  if (entry.actor) return entry.actor.name ?? `Deleted account (${entry.actor_role ?? 'unknown role'})`
+  return entry.action === 'auth.login_failed' ? 'Someone not signed in' : 'System'
+}
+
+/** The entry's facts as short phrases, e.g. ["Applied → Interview"] or ["Wrong password"]. */
+export function detailChips(properties: AuditEntry['properties']): string[] {
+  const p = properties ?? {}
+  const chips: string[] = []
+  if (typeof p.reason === 'string') chips.push(REASON[p.reason] ?? p.reason)
+  if (p.from !== undefined && p.to !== undefined) chips.push(`${stage(p.from)} → ${stage(p.to)}`)
+  if (typeof p.title === 'string') chips.push(`“${p.title}”`)
+  if (typeof p.kind === 'string') chips.push(AI_KIND[p.kind] ?? p.kind)
+  if (typeof p.role === 'string') chips.push(p.role.charAt(0).toUpperCase() + p.role.slice(1))
+  if (typeof p.length === 'number') chips.push(`${p.length} characters (text not logged)`)
+  if (typeof p.size_kb === 'number') chips.push(`${p.size_kb} KB`)
+  if (typeof p.job_id === 'number') chips.push(`Job #${p.job_id}`)
+  if (typeof p.resume_id === 'number') chips.push(`Resume #${p.resume_id}`)
+  return chips
+}
+
+/** "Edge on Windows"-style summary of a user agent, enough to tell devices apart. */
+export function deviceLabel(userAgent: string | null): string | null {
+  if (!userAgent) return null
+  if (userAgent.startsWith('php artisan ')) return 'Command line' // hiresense:create-admin, hiresense:demo-data
+  const browser = /Edg\//.test(userAgent)
+    ? 'Edge'
+    : /OPR\/|Opera/.test(userAgent)
+      ? 'Opera'
+      : /Firefox\//.test(userAgent)
+        ? 'Firefox'
+        : /Chrome\//.test(userAgent)
+          ? 'Chrome'
+          : /Safari\//.test(userAgent)
+            ? 'Safari'
+            : null
+  const os = /Windows/.test(userAgent)
+    ? 'Windows'
+    : /Android/.test(userAgent)
+      ? 'Android'
+      : /iPhone|iPad/.test(userAgent)
+        ? 'iOS'
+        : /Mac OS X/.test(userAgent)
+          ? 'macOS'
+          : /Linux/.test(userAgent)
+            ? 'Linux'
+            : null
+  if (browser && os) return `${browser} on ${os}`
+  return browser ?? os ?? 'Other client'
+}

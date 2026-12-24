@@ -1,0 +1,8 @@
+Data Analyst - Growth Team
+We're looking for a data analyst to help our growth team understand customer behaviour.
+You will build and maintain dashboards in Power BI that leadership reviews every week.
+You will write SQL to answer questions about sign-ups, retention and revenue, and present findings to non-technical stakeholders.
+You must be comfortable with Microsoft Excel and have a good grounding in statistics.
+Experience designing A/B tests is a plus. Python or R for analysis would be an advantage.
+Minimum 1 year of experience in an analytics role. Freshers with strong projects may also apply.
+A degree in Statistics, Mathematics, Economics or a related field is required.

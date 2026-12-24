@@ -1,0 +1,8 @@
+Dev Imaginary - Machine Learning Engineer
+dev.imaginary@example.com | Example City
+I am a machine learning engineer with two years of experience shipping NLP models to production.
+At Example Health Labs I fine-tuned transformer models with PyTorch and Hugging Face to sort patient support tickets, and served them behind a FastAPI service in Docker.
+I built a retrieval-augmented generation (RAG) assistant over internal policy documents using LangChain and a vector database, and evaluated answer quality with a labelled test set.
+Before that I trained XGBoost and scikit-learn models for churn prediction and tracked experiments in MLflow.
+Python, PyTorch, TensorFlow, scikit-learn, XGBoost, Pandas, SQL, Docker, Git
+M.Tech in Artificial Intelligence, Example Institute

@@ -1,0 +1,29 @@
+Sana Fictional
+DevOps Engineer · sana.fictional@example.com · Example City
+
+SUMMARY
+DevOps engineer focused on reliable, observable cloud infrastructure on AWS.
+
+EXPERIENCE
+Site Reliability Engineer, Demo Payments Ltd - 2021 to present
+• Wrote Terraform modules for VPCs, Amazon EKS clusters and Amazon RDS databases across three AWS accounts.
+• Packaged 30 microservices with Docker and Helm charts and moved deployments to Argo CD.
+• Built Prometheus alerts and Grafana dashboards that cut mean time to recovery by half.
+• Automated server patching on Ubuntu with Ansible playbooks and Bash scripts.
+Systems Engineer, Example Hosting - 2019 to 2021
+• Ran Jenkins pipelines for CI/CD and migrated them to GitLab CI.
+• Configured Nginx as a reverse proxy and load balancer for internal web apps.
+
+SKILLS
+Cloud: AWS (EC2, S3, IAM, Lambda), Microsoft Azure
+Containers: Docker, Kubernetes, Helm
+IaC & Config: Terraform, Ansible, CloudFormation
+Monitoring: Prometheus, Grafana, Datadog
+Scripting: Bash, Python, YAML
+
+CERTIFICATIONS
+Certified Kubernetes Administrator (CKA)
+Terraform Associate certification
+
+EDUCATION
+Diploma in Computer Engineering, Example Polytechnic

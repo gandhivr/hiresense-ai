@@ -1,0 +1,80 @@
+# HTTP API
+
+HireSense has two APIs:
+
+| API | Who calls it | Reference |
+|---|---|---|
+| **Laravel** `/api/v1` | The React app (it is the only client) | [openapi/backend-api.json](openapi/backend-api.json), generated from the code by [Scramble](https://scramble.dedoc.co). Browse it at http://127.0.0.1:8000/docs/api while `APP_ENV=local` |
+| **AI service** `/internal/v1` | Only Laravel's queue worker, with a shared token | [openapi/ai-service.json](openapi/ai-service.json), from FastAPI. Browse it at http://127.0.0.1:8001/docs. The contract in words: [ai-service.md](ai-service.md) |
+
+Both JSON files are OpenAPI 3.1, so any OpenAPI tool can read them (Postman, Insomnia, Swagger UI, client generators).
+
+## Signing in
+
+The API uses **Sanctum's SPA authentication**: a session cookie plus a CSRF token, with no API tokens. Requests must come from the frontend's address (listed in `SANCTUM_STATEFUL_DOMAINS`), so in development go through Vite (`http://localhost:5173`), which forwards `/api` and `/sanctum` to Laravel.
+
+```bash
+BASE=http://localhost:5173
+
+# 1. Get the CSRF cookie (XSRF-TOKEN) and a session cookie.
+curl -s -c jar.txt -b jar.txt $BASE/sanctum/csrf-cookie
+
+# 2. Sign in, sending the cookie's value back in a header (it is URL-encoded in the jar).
+XSRF=$(python3 -c "import urllib.parse,sys; print(urllib.parse.unquote([l for l in open('jar.txt') if 'XSRF-TOKEN' in l][0].split()[-1]))")
+curl -s -c jar.txt -b jar.txt $BASE/api/v1/auth/login \
+  -H "X-XSRF-TOKEN: $XSRF" -H "Referer: $BASE/" \
+  -H "Accept: application/json" -H "Content-Type: application/json" \
+  -d '{"email":"candidate@hiresense.test","password":"password"}'
+
+# 3. Every later request: the cookies and a Referer (or Origin) from the frontend.
+curl -s -b jar.txt -H "Referer: $BASE/" -H "Accept: application/json" $BASE/api/v1/me
+```
+
+Without the `Referer`, Sanctum treats the request as coming from somewhere else and answers 401. Changes (`POST`, `PUT`, `PATCH`, `DELETE`) also need `X-XSRF-TOKEN`.
+
+## Conventions
+
+- **JSON in, JSON out.** Errors are always JSON, never an HTML page or a redirect.
+- **One resource is `{"data": {...}}`.** Lists are paginated Laravel-style: `{"data": [...], "links": {...}, "meta": {"current_page", "per_page", "total", ...}}`; ask for a page with `?page=2`.
+- **Times** are ISO 8601 with the server's offset, e.g. `2026-12-20T16:40:00+00:00`.
+- **Slow work answers 202.** Reading a resume, calculating an estimate and AI writing run in the background. Poll the record (`GET /resumes/{id}`, `GET /analyses/{id}`, `GET /ai/generations/{id}`) until its status is `parsed`/`completed` or `failed`. A failed record has a message written for a person, not a stack trace.
+- **Asking twice is safe.** Starting an analysis or AI writing that is already queued returns the one in progress (200) instead of starting another.
+
+| Status | Means |
+|---|---|
+| 401 | Not signed in, or `{"message": "This account is suspended."}` (the session has just been ended) |
+| 403 | Signed in with the wrong role for this route |
+| 404 | Doesn't exist, **or belongs to someone else**: the API never confirms that another person's record exists |
+| 422 | `{"message", "errors": {"field": ["what to fix"]}}` |
+| 429 | Over a rate limit: `{"message": "Too many requests. Wait a minute, then try again.", "retry_after": 42}` plus a `Retry-After` header. The limits are in the [README](../README.md#security-and-privacy) |
+
+## What each role can call
+
+| Area | Routes | Who |
+|---|---|---|
+| Account | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me` | Everyone (register picks candidate or recruiter; admins only come from `php artisan hiresense:create-admin`) |
+| Skills | `GET /skills?q=` (suggestions for skill inputs) | Signed in |
+| Jobs | `GET /jobs`, `GET /jobs/{job}` | Candidates see published jobs; recruiters also their organization's drafts and closed jobs |
+| Hiring | `POST /jobs`, `PUT /jobs/{job}`, `POST /jobs/{job}/publish`, `POST /jobs/{job}/close`, `DELETE /jobs/{job}` (drafts only), `GET /recruiter/jobs` | Recruiters, for their organization |
+| Job targets | `GET`, `POST /job-targets`, `DELETE /job-targets/{job}`: job descriptions pasted from elsewhere, private to the candidate | Candidates |
+| Resumes | `GET`, `POST /resumes`; `GET`, `DELETE /resumes/{id}`; `GET /resumes/{id}/file`; `POST /resumes/{id}/replace`; `POST /resumes/{id}/parse` (read again after a failure) | The candidate who owns it |
+| Skill review | `POST /resumes/{id}/skills` (add), `PATCH`/`DELETE /resumes/{id}/skills/{skill}` (leave out, put back, remove), `POST /resumes/{id}/skills/restore` | The candidate who owns it |
+| Estimates | `GET`, `POST /analyses`; `GET`, `DELETE /analyses/{id}` | Candidates, their own |
+| Applying | `POST /jobs/{job}/applications`, `GET /applications`, `GET /applications/{id}`, `POST /applications/{id}/withdraw` | The candidate who applied |
+| | `GET /applications/{id}/resume` (the copy that was sent), `POST /applications/{id}/analysis` (retry an estimate that failed) | The candidate who applied, or the job's hiring team |
+| Reviewing | `GET /recruiter/jobs/{job}/applications?stage=&order=oldest\|newest`, `GET /recruiter/applications/{id}`, `PATCH /applications/{id}/status`, `POST /applications/{id}/notes` | The job's hiring team |
+| AI writing | `POST /analyses/{id}/interview-questions`, `POST /analyses/{id}/suggestions`, `GET /analyses/{id}/ai`, `GET /interview-sets`, `PATCH`/`DELETE /ai/generations/{id}`, `PATCH /ai/generations/{id}/questions/{question}` | Candidates, their own |
+| | `POST /recruiter/applications/{id}/summary` | The job's hiring team |
+| | `GET /ai/status` (is AI writing on and ready), `GET /ai/generations/{id}` | Signed in; a generation only to whoever may see what it is about |
+| Dashboards | `GET /candidate/dashboard`, `GET /recruiter/dashboard` | That role |
+| Admin | `GET /admin/overview`, `GET /admin/users`, `PATCH /admin/users/{id}` (suspend or reactivate), `GET /admin/audit-logs` | Admins |
+
+Paths are relative to `/api/v1`. Request and response bodies for each one are in the OpenAPI file.
+
+## Keeping the references current
+
+```powershell
+cd backend;    php artisan scramble:export --path=../docs/openapi/backend-api.json
+cd ai-service; .venv\Scripts\python scripts\export_openapi.py
+cd backend;    php artisan hiresense:database-doc     # docs/database.md, after a migration
+```
