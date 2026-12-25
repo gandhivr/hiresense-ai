@@ -57,6 +57,11 @@ export default function JobDetailPage() {
                 Edit
               </Link>
             )}
+            {job.can.update && user?.role === 'recruiter' && (
+              <Link to={`/recruiter/jobs/${job.id}/assessment`} className={btn.secondary}>
+                <Icon name="layers" className="size-4" /> Assessment
+              </Link>
+            )}
             {job.can.update && job.status !== 'draft' && (
               <Link to={`/recruiter/jobs/${job.id}/applicants`} className={btn.primary}>
                 <Icon name="users" className="size-4" /> Applicants

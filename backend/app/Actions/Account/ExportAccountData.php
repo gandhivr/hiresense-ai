@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\AiGeneration;
 use App\Models\AnalysisRun;
 use App\Models\ApplicationNote;
+use App\Models\AssessmentAttempt;
 use App\Models\AuditLog;
 use App\Models\JobPosting;
 use App\Models\User;
@@ -148,7 +149,7 @@ final class ExportAccountData
             ])->all();
 
         $applications = $user->applications()
-            ->with(['jobPosting.organization', 'events' => fn ($q) => $q->orderBy('id')])
+            ->with(['jobPosting.organization', 'events' => fn ($q) => $q->orderBy('id'), 'attempts.answers'])
             ->orderBy('id')->get()
             ->map(function ($application) use (&$files) {
                 $file = 'applications/'.$application->id.'-'.self::fileName($application->resume_filename);
@@ -166,6 +167,7 @@ final class ExportAccountData
                         'to' => $e->to_stage,
                         'at' => self::date($e->created_at),
                     ])->all(),
+                    'assessments' => $application->attempts->map(fn (AssessmentAttempt $a) => $this->attempt($a))->all(),
                 ];
             })->all();
 
@@ -196,6 +198,39 @@ final class ExportAccountData
             'analyses' => $analyses,
             'applications' => $applications,
             'ai_writing' => $writing,
+        ];
+    }
+
+    /**
+     * An assessment the candidate was invited to: the questions they were given and their own
+     * answers. Not the answer key or the marks, which are the hiring team's records.
+     *
+     * @return array<string, mixed>
+     */
+    private function attempt(AssessmentAttempt $attempt): array
+    {
+        $answers = $attempt->answers->keyBy('position');
+
+        return [
+            'round' => $attempt->round_title,
+            'type' => self::value($attempt->round_type),
+            'status' => $attempt->displayStatus(),
+            'minutes' => $attempt->minutesAllowed(),
+            'invited_until' => self::date($attempt->available_until),
+            'started_at' => self::date($attempt->started_at),
+            'submitted_at' => self::date($attempt->submitted_at),
+            'questions' => array_map(function (array $q, int $i) use ($answers) {
+                $answer = $answers->get($i);
+                $options = collect($q['options'] ?? [])->pluck('text', 'id');
+
+                return [
+                    'question' => $q['body'],
+                    'options' => $q['options'] === null ? null : $options->values()->all(),
+                    'your_choice' => $q['options'] === null ? null
+                        : collect($answer?->selected_options ?? [])->map(fn ($id) => $options->get($id))->filter()->values()->all(),
+                    'your_answer' => $q['options'] === null ? ($answer?->text ?? '') : null,
+                ];
+            }, $attempt->questions(), array_keys($attempt->questions())),
         ];
     }
 
@@ -271,8 +306,9 @@ final class ExportAccountData
             $lines[] = 'resumes/              The resume files you uploaded, as stored.';
             $lines[] = 'applications/         The copy of your resume that each application sent.';
             $lines[] = '';
-            $lines[] = 'Not included: notes the hiring team wrote about your applications, and summaries';
-            $lines[] = 'they asked AI to write. Those are the hiring team\'s records; ask them directly.';
+            $lines[] = 'Not included: notes the hiring team wrote about your applications, summaries they';
+            $lines[] = 'asked AI to write, and the answer keys and marks for your assessments. Those are the';
+            $lines[] = 'hiring team\'s records; ask them directly.';
         } elseif ($user->isRecruiter()) {
             $lines[] = '';
             $lines[] = 'Not included: applicants\' resumes and analyses. They belong to the candidates';

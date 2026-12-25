@@ -7,13 +7,17 @@ use App\Http\Controllers\Api\V1\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\V1\AiGenerationController;
 use App\Http\Controllers\Api\V1\AnalysisController;
 use App\Http\Controllers\Api\V1\ApplicationController;
+use App\Http\Controllers\Api\V1\AssessmentController;
+use App\Http\Controllers\Api\V1\AssessmentRoundController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\JobPostingController;
 use App\Http\Controllers\Api\V1\JobTargetController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
+use App\Http\Controllers\Api\V1\QuestionBankController;
 use App\Http\Controllers\Api\V1\RecruiterApplicationController;
+use App\Http\Controllers\Api\V1\RecruiterAssessmentController;
 use App\Http\Controllers\Api\V1\RecruiterJobController;
 use App\Http\Controllers\Api\V1\ResumeController;
 use App\Http\Controllers\Api\V1\ResumeSkillController;
@@ -27,7 +31,7 @@ use Illuminate\Support\Facades\Route;
 | Role middleware is a coarse gate; ownership is enforced by Policies in the controllers.
 | 'active' signs out a suspended account on its next request.
 | Every route has the 'api' baseline limit; changes also have a named one (login, register,
-| email-links, email-tokens, account, export, uploads, analysis, writes, ai, admin), all defined
+| email-links, email-tokens, account, export, uploads, analysis, writes, answers, ai, admin), all defined
 | in AppServiceProvider. A 429 answers with how long to wait (bootstrap/app.php).
 | tests/Feature/Hardening/RateLimitTest checks the coverage.
 */
@@ -110,6 +114,13 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::delete('ai/generations/{generation}', [AiGenerationController::class, 'destroy'])->whereNumber('generation')->middleware('throttle:writes');
             Route::patch('ai/generations/{generation}/questions/{question}', [AiGenerationController::class, 'practice'])
                 ->whereNumber(['generation', 'question'])->scopeBindings()->middleware('throttle:writes');
+
+            // Assessments (Phase 10): invitations, and taking one against the server's timer.
+            Route::get('assessments', [AssessmentController::class, 'index']);
+            Route::get('assessments/{attempt}', [AssessmentController::class, 'show'])->whereNumber('attempt');
+            Route::post('assessments/{attempt}/start', [AssessmentController::class, 'start'])->whereNumber('attempt')->middleware('throttle:writes');
+            Route::put('assessments/{attempt}/answers/{position}', [AssessmentController::class, 'saveAnswer'])->whereNumber(['attempt', 'position'])->middleware('throttle:answers');
+            Route::post('assessments/{attempt}/submit', [AssessmentController::class, 'submit'])->whereNumber('attempt')->middleware('throttle:writes');
         });
 
         // AI writing: status for every signed-in user; a generation for whoever may see it (AiGenerationPolicy).
@@ -138,6 +149,25 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::patch('applications/{application}/status', [RecruiterApplicationController::class, 'updateStage'])->whereNumber('application')->middleware('throttle:writes');
             Route::post('applications/{application}/notes', [RecruiterApplicationController::class, 'storeNote'])->whereNumber('application')->middleware('throttle:writes');
             Route::post('recruiter/applications/{application}/summary', [AiGenerationController::class, 'storeSummary'])->whereNumber('application')->middleware('throttle:ai');
+
+            // Assessments (Phase 10): the question bank, a job's rounds, invitations and marking.
+            Route::get('recruiter/questions', [QuestionBankController::class, 'index']);
+            Route::get('recruiter/jobs/{job}/rounds', [AssessmentRoundController::class, 'index'])->whereNumber('job');
+            Route::get('recruiter/applications/{application}/assessments', [RecruiterAssessmentController::class, 'forApplication'])->whereNumber('application');
+            Route::get('recruiter/assessments/{attempt}', [RecruiterAssessmentController::class, 'show'])->whereNumber('attempt');
+            Route::middleware('throttle:writes')->group(function () {
+                Route::post('recruiter/questions', [QuestionBankController::class, 'store']);
+                Route::post('recruiter/questions/samples', [QuestionBankController::class, 'samples']);
+                Route::put('recruiter/questions/{question}', [QuestionBankController::class, 'update'])->whereNumber('question');
+                Route::delete('recruiter/questions/{question}', [QuestionBankController::class, 'destroy'])->whereNumber('question');
+                Route::post('recruiter/jobs/{job}/rounds', [AssessmentRoundController::class, 'store'])->whereNumber('job');
+                Route::put('recruiter/jobs/{job}/rounds/order', [AssessmentRoundController::class, 'reorder'])->whereNumber('job');
+                Route::put('recruiter/rounds/{round}', [AssessmentRoundController::class, 'update'])->whereNumber('round');
+                Route::delete('recruiter/rounds/{round}', [AssessmentRoundController::class, 'destroy'])->whereNumber('round');
+                Route::post('recruiter/applications/{application}/assessments', [RecruiterAssessmentController::class, 'invite'])->whereNumber('application');
+                Route::delete('recruiter/assessments/{attempt}', [RecruiterAssessmentController::class, 'cancel'])->whereNumber('attempt');
+                Route::put('recruiter/assessments/{attempt}/answers/{position}/marks', [RecruiterAssessmentController::class, 'mark'])->whereNumber(['attempt', 'position']);
+            });
         });
 
         // Admin: health, accounts and the activity log. Admins never see resumes, analyses or notes.

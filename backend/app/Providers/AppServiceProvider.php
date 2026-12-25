@@ -62,6 +62,9 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('admin', fn (Request $request) => Limit::perMinute(120)->by($perUser($request, 'm')));
 
+        // Assessment answers save as the candidate types or clicks (Phase 10): generous, but a limit.
+        RateLimiter::for('answers', fn (Request $request) => Limit::perMinute(180)->by($perUser($request, 'ans')));
+
         // AI writing runs a language model on every request, which is slow on a local model and
         // costs money on a hosted one. Shared by all AI-writing endpoints, per user.
         RateLimiter::for('ai', function (Request $request) {

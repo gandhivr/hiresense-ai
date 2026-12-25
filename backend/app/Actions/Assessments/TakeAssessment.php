@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Actions\Assessments;
+
+use App\Enums\AttemptStatus;
+use App\Enums\AuditAction;
+use App\Enums\QuestionType;
+use App\Models\AssessmentAnswer;
+use App\Models\AssessmentAttempt;
+use App\Models\AssessmentQuestion;
+use App\Models\User;
+use App\Services\Audit\Audit;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The candidate's side of an assessment: start it, save answers as they go, submit. The timer
+ * is the server's: the deadline is fixed when they start, answers after it (and its short
+ * grace) are refused, and an attempt whose time has run out is submitted as it stands.
+ * The caller has already checked that this candidate may take the attempt.
+ */
+final class TakeAssessment
+{
+    public function __construct(private readonly FinishAttempt $finish) {}
+
+    /** Draws the questions and starts the timer. Starting again returns the same attempt. */
+    public function start(AssessmentAttempt $attempt, User $candidate): AssessmentAttempt
+    {
+        $startedNow = false;
+
+        DB::transaction(function () use ($attempt, &$startedNow) {
+            $current = AssessmentAttempt::whereKey($attempt->id)->lockForUpdate()->firstOrFail();
+            if ($current->status === AttemptStatus::InProgress) {
+                return; // a second click, or another tab: same paper, same deadline
+            }
+            if ($current->status === AttemptStatus::Submitted) {
+                throw ValidationException::withMessages(['attempt' => 'You have already submitted this assessment.']);
+            }
+            if ($current->isExpired()) {
+                throw ValidationException::withMessages(['attempt' => 'This invitation has expired. Ask the hiring team if you would like a new one.']);
+            }
+            if (! $current->application->stage->canWithdraw()) {
+                throw ValidationException::withMessages(['attempt' => 'This application is closed, so the assessment can’t be taken.']);
+            }
+
+            $round = $current->round()->with('questions')->first();
+            $pool = $round?->questions ?? collect();
+            if ($pool->isEmpty()) {
+                throw ValidationException::withMessages(['attempt' => 'This assessment has no questions yet. The hiring team needs to add them first.']);
+            }
+
+            $drawn = ($round->shuffle ? $pool->shuffle() : $pool)->take($round->drawCount($pool->count()))->values();
+            $paper = $drawn->map(fn (AssessmentQuestion $q) => $q->toPaperItem($round->shuffle))->all();
+            $now = now();
+
+            $current->forceFill([
+                'status' => AttemptStatus::InProgress,
+                'paper' => $paper,
+                'marks_available' => array_sum(array_column($paper, 'marks')),
+                'started_at' => $now,
+                'deadline_at' => $now->copy()->addMinutes($current->minutesAllowed()),
+            ])->save();
+            $startedNow = true;
+        });
+
+        $attempt->refresh();
+        if ($startedNow) {
+            Audit::record(AuditAction::AssessmentStarted, $attempt, [
+                'round_type' => $attempt->round_type->value,
+                'questions' => count($attempt->questions()),
+            ], $candidate);
+        }
+
+        return $attempt;
+    }
+
+    /**
+     * Saves one answer, replacing what was saved before for that question.
+     *
+     * @param  array{selected_options?: list<string>|null, text?: string|null}  $input
+     */
+    public function saveAnswer(AssessmentAttempt $attempt, int $position, array $input, User $candidate): AssessmentAnswer
+    {
+        if ($attempt->isPastDeadline()) {
+            $this->finish->handle($attempt, 'time_up', $candidate);
+            throw ValidationException::withMessages(['answer' => 'Time is up. Your answers were submitted as they were.']);
+        }
+
+        $question = $attempt->questions()[$position] ?? null;
+        if ($attempt->status === AttemptStatus::InProgress && $question === null) {
+            throw ValidationException::withMessages(['answer' => 'There is no such question in this assessment.']);
+        }
+        $values = $question === null ? [] : $this->normalise(QuestionType::from($question['type']), $question, $input);
+
+        // The attempt row is locked, so saves are one at a time and none can slip in after a
+        // submit that is running at the same moment.
+        return DB::transaction(function () use ($attempt, $position, $values) {
+            $current = AssessmentAttempt::whereKey($attempt->id)->lockForUpdate()->firstOrFail();
+            if ($current->status !== AttemptStatus::InProgress) {
+                throw ValidationException::withMessages(['answer' => 'This assessment isn’t open for answers.']);
+            }
+
+            $answer = $current->answers()->where('position', $position)->first()
+                ?? FinishAttempt::newAnswer($current, $position);
+            $answer->forceFill($values)->save();
+
+            return $answer;
+        });
+    }
+
+    /**
+     * Submits. At or after the deadline (the page submits by itself when the timer ends) it
+     * counts as time running out, which it did.
+     */
+    public function submit(AssessmentAttempt $attempt, User $candidate): AssessmentAttempt
+    {
+        if ($attempt->status === AttemptStatus::Submitted) {
+            return $attempt;
+        }
+        if ($attempt->status !== AttemptStatus::InProgress) {
+            throw ValidationException::withMessages(['attempt' => 'This assessment hasn’t been started.']);
+        }
+        $timeUp = $attempt->deadline_at !== null && now()->greaterThanOrEqualTo($attempt->deadline_at);
+
+        return $this->finish->handle($attempt, $timeUp ? 'time_up' : 'candidate', $candidate);
+    }
+
+    /**
+     * @param  array<string, mixed>  $question  a paper item
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private function normalise(QuestionType $type, array $question, array $input): array
+    {
+        if ($type->isChoice()) {
+            $ids = array_column($question['options'] ?? [], 'id');
+            $chosen = array_values(array_unique(array_map('strval', $input['selected_options'] ?? [])));
+            if (array_diff($chosen, $ids) !== []) {
+                throw ValidationException::withMessages(['selected_options' => 'Choose from the options given.']);
+            }
+            if ($type === QuestionType::SingleChoice && count($chosen) > 1) {
+                throw ValidationException::withMessages(['selected_options' => 'Choose one option.']);
+            }
+
+            return ['selected_options' => $chosen, 'text' => null];
+        }
+
+        $text = (string) ($input['text'] ?? '');
+        if (mb_strlen($text) > $type->maxAnswerLength()) {
+            throw ValidationException::withMessages(['text' => 'This answer is longer than '.number_format($type->maxAnswerLength()).' characters.']);
+        }
+
+        return ['selected_options' => null, 'text' => $text];
+    }
+}

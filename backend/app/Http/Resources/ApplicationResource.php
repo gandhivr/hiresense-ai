@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Application;
 use App\Models\ApplicationEvent;
+use App\Models\AssessmentAttempt;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -36,6 +37,16 @@ class ApplicationResource extends JsonResource
                 'to' => $e->to_stage->value,
                 'at' => $e->created_at?->toIso8601String(),
             ])),
+            // Invitations from the hiring team: never marks, which are the team's.
+            'assessments' => $this->whenLoaded('attempts', fn () => $this->attempts->map(fn (AssessmentAttempt $a) => [
+                'id' => $a->id,
+                'status' => $a->displayStatus(),
+                'title' => $a->round_title,
+                'type_label' => $a->round_type->label(),
+                'minutes' => $a->minutesAllowed(),
+                'available_until' => $a->available_until?->toIso8601String(),
+                'submitted_at' => $a->submitted_at?->toIso8601String(),
+            ])->values()),
         ];
     }
 

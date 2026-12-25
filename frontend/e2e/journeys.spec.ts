@@ -27,7 +27,7 @@ const admin = { email: process.env.E2E_ADMIN_EMAIL ?? 'admin@hiresense.test', pa
 const JOB_TITLE = `Python Developer (E2E ${RUN})`
 
 /** Shared between the steps below, which run in order. */
-const state = { jobId: 0, resumeId: 0, applicationId: 0 }
+const state = { jobId: 0, resumeId: 0, applicationId: 0, attemptId: 0 }
 const pages: Record<'recruiter' | 'candidate' | 'admin', Page | null> = { recruiter: null, candidate: null, admin: null }
 const contexts: BrowserContext[] = []
 const crashes: string[] = []
@@ -207,6 +207,81 @@ test.describe.serial('HireSense journeys', () => {
     expect(await page.content()).not.toContain(NOTE)
   })
 
+  test('the hiring team sets up an assessment round, and the candidate takes it', async () => {
+    const team = pages.recruiter!
+    await team.goto('/recruiter/questions')
+    await team.getByRole('button', { name: 'Add sample questions' }).click()
+    await expect(team.getByRole('button', { name: 'New question' })).toBeVisible()
+
+    // A short technical round, in a fixed order: two choice questions and one written answer.
+    await team.goto(`/recruiter/jobs/${state.jobId}/assessment`)
+    await team.getByRole('button', { name: 'Add a round' }).first().click()
+    const form = team.getByRole('form', { name: 'New round' })
+    await form.getByText('Technical', { exact: true }).click()
+    await expect(form.getByLabel('Title')).toHaveValue('Technical test')
+    await form.getByLabel('Time (minutes)').fill('10')
+    await form.getByRole('checkbox', { name: /^Shuffle/ }).uncheck()
+    for (const [topic, question] of [
+      ['Verbal', /meticulous/],
+      ['SQL', /filters groups/],
+      ['Computer science', /process and a thread/],
+    ] as const) {
+      await form.getByLabel('Show topic').selectOption(topic)
+      await form.getByRole('checkbox', { name: question }).check()
+    }
+    await expect(form.getByText('3 chosen, 4 marks')).toBeVisible()
+    await form.getByRole('button', { name: 'Add round' }).click()
+    await expect(team.getByText('Technical test')).toBeVisible()
+
+    await team.goto(`/recruiter/applications/${state.applicationId}`)
+    const rounds = team.getByRole('region', { name: 'Assessments' })
+    await rounds.getByRole('button', { name: 'Invite', exact: true }).click()
+    await rounds.getByRole('button', { name: 'Send invitation' }).click()
+    await expect(rounds.getByText('Invited', { exact: true })).toBeVisible()
+
+    // The candidate finds it, reads the rules and starts the timer.
+    const page = pages.candidate!
+    await page.goto('/candidate/assessments')
+    await page.getByRole('link', { name: 'Read and start' }).click()
+    await expect(page).toHaveURL(/\/candidate\/assessments\/\d+$/)
+    state.attemptId = Number(new URL(page.url()).pathname.split('/').pop())
+    if (MAIL_COMMAND) expect(await mailedLink(candidate.email, `/candidate/assessments/${state.attemptId}`)).toBeTruthy()
+    page.once('dialog', (d) => void d.accept())
+    await page.getByRole('button', { name: 'Start: 10 minutes' }).click()
+    await expect(page).toHaveURL(new RegExp(`/candidate/assessments/${state.attemptId}/take$`))
+    await expect(page.getByRole('timer')).toBeVisible()
+
+    // One right answer, one wrong one, and a written answer for the team to mark.
+    for (let i = 0; i < 3; i++) {
+      const question = (await page.locator('#question-heading').textContent()) ?? ''
+      if (question.includes('meticulous')) await page.getByText('Careful and precise', { exact: true }).click()
+      else if (question.includes('filters groups')) await page.getByText('WHERE', { exact: true }).click()
+      else await page.getByLabel('Your answer').fill('A process has its own memory; threads inside it share that memory.')
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: i < 2 ? 'Next' : 'Review and submit' }).click()
+    }
+    await expect(page.getByText('You’ve answered 3 of 3 questions.', { exact: false })).toBeVisible()
+    // The paper never carries the answers or the marking guide.
+    expect(await page.content()).not.toContain('Threads of the same process share its memory')
+    await page.getByRole('button', { name: 'Submit my answers' }).click()
+    await expect(page.getByRole('heading', { name: 'Answers submitted' })).toBeVisible()
+    await page.getByRole('link', { name: 'Back to your application' }).click()
+    await expect(page).toHaveURL(new RegExp(`/candidate/applications/${state.applicationId}$`))
+    await expect(page.getByText('Technical test')).toBeVisible()
+
+    // The team sees the choice answers marked, and marks the written one.
+    await team.reload()
+    await rounds.getByRole('link', { name: 'Read and mark answers' }).click()
+    await expect(team).toHaveURL(new RegExp(`/recruiter/assessments/${state.attemptId}$`))
+    await expect(team.getByText('1 answer to mark: counted as 0 until you do')).toBeVisible()
+    await expect(team.getByText('Marked automatically', { exact: true })).toHaveCount(2)
+    const written = team.getByRole('listitem').filter({ hasText: 'process and a thread' })
+    await written.getByLabel('Marks (out of 2)').fill('1.5')
+    await written.getByRole('button', { name: 'Save' }).click()
+    await expect(written.getByText(`Marked by ${recruiter.name}`, { exact: false })).toBeVisible()
+    await expect(team.getByRole('region', { name: 'Summary' })).toContainText('2.5 / 4')
+  })
+
   test('another candidate can’t reach this resume or application', async ({ browser }) => {
     const page = await newPage(browser)
     await register(page, 'candidate', outsider)
@@ -216,6 +291,7 @@ test.describe.serial('HireSense journeys', () => {
       `/resumes/${state.resumeId}/file`,
       `/applications/${state.applicationId}`,
       `/applications/${state.applicationId}/resume`,
+      `/assessments/${state.attemptId}`,
     ]) {
       expect(await apiStatus(page, path), path).toBe(404)
     }
@@ -295,6 +371,9 @@ test.describe.serial('HireSense journeys', () => {
 
     await page.goto('/login')
     await page.getByRole('link', { name: 'Forgot your password?' }).click()
+    // Wait for the new page: the sign-in page has an Email field too, and typing into it just
+    // before it's replaced leaves this form empty.
+    await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible()
     await page.getByLabel('Email').fill(outsider.email)
     await page.getByRole('button', { name: 'Send the link' }).click()
     await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
@@ -333,6 +412,7 @@ test.describe.serial('HireSense journeys', () => {
     // What goes is listed first: the resume, the analysis and the application the team received.
     await page.getByRole('button', { name: 'Delete my account…' }).click()
     await expect(page.getByText(/^1 application, including the copy/)).toBeVisible()
+    await expect(page.getByText(/^1 assessment from hiring teams/)).toBeVisible()
     await page.getByLabel('Your password').fill(NEW_PASSWORD)
     await page.getByLabel(/I understand this deletes my account/).check()
     await page.getByRole('button', { name: 'Delete my account', exact: true }).click()

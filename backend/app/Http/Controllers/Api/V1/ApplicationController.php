@@ -128,6 +128,6 @@ class ApplicationController extends Controller
 
     private function loaded(Application $application): Application
     {
-        return $application->load(['jobPosting.organization', 'analysis.findings', 'events']);
+        return $application->load(['jobPosting.organization', 'analysis.findings', 'events', 'attempts']);
     }
 }

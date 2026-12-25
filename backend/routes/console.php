@@ -12,3 +12,6 @@ Artisan::command('inspire', function () {
 // Run with `php artisan schedule:work` (the `scheduler` service in Docker).
 // Deletes activity-log entries older than hiresense.audit.retention_days.
 Schedule::command('model:prune', ['--model' => [AuditLog::class]])->daily();
+
+// Submits assessments whose time ran out while nobody had them open (Phase 10).
+Schedule::command('hiresense:close-assessments')->everyMinute()->withoutOverlapping();

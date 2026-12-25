@@ -15,6 +15,8 @@ export interface Holdings {
   resumes?: number
   analyses?: number
   applications?: number
+  /** Candidate: assessment invitations and attempts, which go with the applications. */
+  assessments?: number
   job_targets?: number
   ai_writing?: number
   // recruiter
@@ -22,6 +24,8 @@ export interface Holdings {
   colleagues?: number
   jobs?: number
   organization_jobs?: number
+  /** Recruiter: the organization's question bank, counted only when it would go with the organization. */
+  questions?: number
   notes?: number
   // admin
   other_admins?: number

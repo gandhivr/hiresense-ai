@@ -49,6 +49,12 @@ class JobPosting extends Model
         return $this->hasMany(Application::class);
     }
 
+    /** Assessment rounds (Phase 10), in order. */
+    public function rounds(): HasMany
+    {
+        return $this->hasMany(AssessmentRound::class)->orderBy('position')->orderBy('id');
+    }
+
     public function isPersonalTarget(): bool
     {
         return $this->status === JobStatus::Private;

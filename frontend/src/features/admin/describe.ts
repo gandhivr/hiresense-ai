@@ -9,8 +9,15 @@ export const AREA_LABEL: Record<string, string> = {
   analysis: 'Analyses',
   application: 'Applications',
   job: 'Jobs',
+  assessment: 'Assessments',
   ai: 'AI writing',
   admin: 'Admin',
+}
+
+const ROUND_TYPE: Record<string, string> = {
+  aptitude: 'Aptitude round',
+  technical: 'Technical round',
+  interview: 'Interview round',
 }
 
 const REASON: Record<string, string> = {
@@ -36,6 +43,9 @@ const SUBJECT: Record<string, string> = {
   job_posting: 'Job',
   analysis_run: 'Analysis',
   ai_generation: 'AI writing',
+  assessment_question: 'Question',
+  assessment_round: 'Assessment round',
+  assessment_attempt: 'Assessment',
 }
 
 const STAGES = new Set<string>(['applied', 'reviewing', 'interview', 'offer', 'rejected', 'withdrawn'])
@@ -72,6 +82,13 @@ export function detailChips(properties: AuditEntry['properties']): string[] {
   if (typeof p.size_kb === 'number') chips.push(`${p.size_kb} KB`)
   if (typeof p.job_id === 'number') chips.push(`Job #${p.job_id}`)
   if (typeof p.resume_id === 'number') chips.push(`Resume #${p.resume_id}`)
+  if (typeof p.application_id === 'number') chips.push(`Application #${p.application_id}`)
+  if (typeof p.round_type === 'string') chips.push(ROUND_TYPE[p.round_type] ?? p.round_type)
+  if (p.by === 'time_up') chips.push('Time ran out')
+  if (typeof p.answered === 'number' && typeof p.questions === 'number') chips.push(`${p.answered} of ${p.questions} answered`)
+  if (typeof p.question === 'number' && typeof p.marks === 'number') chips.push(`Question ${p.question}: ${p.marks} marks`)
+  if (typeof p.extra_minutes === 'number' && p.extra_minutes > 0) chips.push(`${p.extra_minutes} extra minutes`)
+  if (typeof p.samples === 'number') chips.push(`${p.samples} sample questions`)
   return chips
 }
 

@@ -39,6 +39,18 @@ describe('deletionSummary', () => {
       'the 5 applications sent to those jobs, with the resume copies. Candidates keep their own accounts.',
     ])
   })
+
+  it('names assessments and the question bank when they go too', () => {
+    const candidate: Holdings = { ...base, role: 'candidate', applications: 1, assessments: 2 }
+    expect(deletionSummary(candidate).goes).toContain('2 assessments from hiring teams, with your answers and their marks')
+
+    const recruiter: Holdings = { ...base, role: 'recruiter', organization: 'Solo Hiring Co', colleagues: 0, jobs: 0, organization_jobs: 0, questions: 19 }
+    expect(deletionSummary(recruiter).goes).toContain('its question bank of 19 assessment questions')
+
+    // With a colleague, the bank stays with the organization and isn't mentioned.
+    const shared: Holdings = { ...recruiter, colleagues: 1, questions: 0 }
+    expect(deletionSummary(shared).goes.join(' ')).not.toContain('question bank')
+  })
 })
 
 describe('email confirmation links', () => {

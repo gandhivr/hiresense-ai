@@ -11,10 +11,10 @@ flowchart LR
         static["Built app<br/>HTML, JS, CSS, fonts"]
         api["Laravel 12 API<br/>/api/v1, Sanctum session"]
     end
-    db[("MariaDB<br/>19 tables")]
+    db[("MariaDB<br/>24 tables")]
     disk[("Private disk<br/>resume PDFs")]
-    worker["Queue worker<br/>ParseResume, RunAnalysis,<br/>RunAiGeneration"]
-    scheduler["Scheduler<br/>prunes the activity log"]
+    worker["Queue worker<br/>ParseResume, RunAnalysis,<br/>RunAiGeneration, emails"]
+    scheduler["Scheduler<br/>closes timed-out assessments,<br/>prunes the activity log"]
     ai["AI service<br/>FastAPI, internal only"]
     llm["Optional language model<br/>Ollama (local) or Claude API"]
 
@@ -142,6 +142,6 @@ The full list, phase by phase, is in [PLAN.md](../PLAN.md#progress).
 
 | Where | How |
 |---|---|
-| Your computer, for development | Five terminals: Laravel, queue worker, AI service, Vite, optional scheduler ([README](../README.md#run-locally)) |
+| Your computer, for development | Five terminals: Laravel, queue worker, AI service, Vite, scheduler ([README](../README.md#run-locally)) |
 | Your computer, whole stack | `docker compose up` in `infrastructure/` ([infrastructure/README.md](../infrastructure/README.md)) |
 | A server | The same stack with HTTPS in front ([deployment.md](deployment.md)) |

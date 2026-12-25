@@ -37,6 +37,16 @@ enum AuditAction: string
 
     case AiRequested = 'ai.requested';
 
+    case QuestionSaved = 'assessment.question_saved';
+    case QuestionDeleted = 'assessment.question_deleted';
+    case RoundSaved = 'assessment.round_saved';
+    case RoundDeleted = 'assessment.round_deleted';
+    case AssessmentInvited = 'assessment.invited';
+    case AssessmentCancelled = 'assessment.cancelled';
+    case AssessmentStarted = 'assessment.started';
+    case AssessmentSubmitted = 'assessment.submitted';
+    case AssessmentMarked = 'assessment.marked';
+
     case UserSuspended = 'admin.user_suspended';
     case UserReactivated = 'admin.user_reactivated';
     case AdminCreated = 'admin.admin_created';
@@ -70,13 +80,22 @@ enum AuditAction: string
             self::JobClosed => 'Closed a job',
             self::JobDeleted => 'Deleted a job',
             self::AiRequested => 'Asked for AI writing',
+            self::QuestionSaved => 'Saved a question in the question bank',
+            self::QuestionDeleted => 'Deleted a question from the question bank',
+            self::RoundSaved => 'Saved an assessment round',
+            self::RoundDeleted => 'Removed an assessment round',
+            self::AssessmentInvited => 'Invited an applicant to an assessment',
+            self::AssessmentCancelled => 'Cancelled an assessment invitation',
+            self::AssessmentStarted => 'Started an assessment',
+            self::AssessmentSubmitted => 'Submitted an assessment',
+            self::AssessmentMarked => 'Marked an assessment answer',
             self::UserSuspended => 'Suspended an account',
             self::UserReactivated => 'Reactivated an account',
             self::AdminCreated => 'Admin account created from the command line',
         };
     }
 
-    /** The part before the dot: auth, resume, analysis, application, job, ai or admin. */
+    /** The part before the dot: auth, account, resume, analysis, application, job, ai, assessment or admin. */
     public function area(): string
     {
         return strstr($this->value, '.', true);

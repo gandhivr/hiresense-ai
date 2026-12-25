@@ -39,6 +39,7 @@ Without the `Referer`, Sanctum treats the request as coming from somewhere else 
 - **Times** are ISO 8601 with the server's offset, e.g. `2026-12-20T16:40:00+00:00`.
 - **Slow work answers 202.** Reading a resume, calculating an estimate and AI writing run in the background. Poll the record (`GET /resumes/{id}`, `GET /analyses/{id}`, `GET /ai/generations/{id}`) until its status is `parsed`/`completed` or `failed`. A failed record has a message written for a person, not a stack trace.
 - **Asking twice is safe.** Starting an analysis or AI writing that is already queued returns the one in progress (200) instead of starting another.
+- **Timed assessments use the server's clock.** Responses about a running assessment include `meta.server_now`, and a page counts down against that, not the device's clock. After the deadline (plus 15 seconds for answers still on their way) saving an answer is refused with a 422 on `answer`, and the assessment is submitted with what was saved.
 
 | Status | Means |
 |---|---|
@@ -69,6 +70,9 @@ Without the `Referer`, Sanctum treats the request as coming from somewhere else 
 | AI writing | `POST /analyses/{id}/interview-questions`, `POST /analyses/{id}/suggestions`, `GET /analyses/{id}/ai`, `GET /interview-sets`, `PATCH`/`DELETE /ai/generations/{id}`, `PATCH /ai/generations/{id}/questions/{question}` | Candidates, their own |
 | | `POST /recruiter/applications/{id}/summary` | The job's hiring team |
 | | `GET /ai/status` (is AI writing on and ready), `GET /ai/generations/{id}` | Signed in; a generation only to whoever may see what it is about |
+| Assessments | `GET`, `POST /recruiter/questions`, `PUT`/`DELETE /recruiter/questions/{id}`, `POST /recruiter/questions/samples` (adds the 19 sample questions); `GET`, `POST /recruiter/jobs/{job}/rounds`, `PUT /recruiter/jobs/{job}/rounds/order`, `PUT`/`DELETE /recruiter/rounds/{id}` | Recruiters, for their organization |
+| | `GET`, `POST /recruiter/applications/{id}/assessments` (invite: `round_id`, `days`, `extra_minutes`), `GET /recruiter/assessments/{id}` (answers, keys and marks once submitted), `DELETE /recruiter/assessments/{id}` (cancel, only before it starts), `PUT /recruiter/assessments/{id}/answers/{position}/marks` (`marks`, in steps of 0.5) | The job's hiring team |
+| | `GET /assessments`, `GET /assessments/{id}`, `POST /assessments/{id}/start`, `PUT /assessments/{id}/answers/{position}` (`selected_options` or `text`), `POST /assessments/{id}/submit` | The invited candidate; never the answer key or the marks |
 | Dashboards | `GET /candidate/dashboard`, `GET /recruiter/dashboard` | That role |
 | Admin | `GET /admin/overview`, `GET /admin/users`, `PATCH /admin/users/{id}` (suspend or reactivate), `GET /admin/audit-logs` | Admins |
 

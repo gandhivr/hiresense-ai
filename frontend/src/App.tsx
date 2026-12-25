@@ -69,6 +69,11 @@ const router = createBrowserRouter([
       // Email links: they work whether or not this browser is signed in, and for any account.
       { path: '/reset-password', ...page(guest, (m) => m.ResetPasswordPage, guestLoading) },
       { path: '/verify-email', ...page(account, (m) => m.VerifyEmailPage, guestLoading) },
+      // Taking an assessment: a page of its own, without the app's menus.
+      {
+        element: <RequireRole roles={['candidate']} />,
+        children: [{ path: '/candidate/assessments/:id/take', ...page(candidate, (m) => m.TakeAssessmentPage, guestLoading) }],
+      },
       {
         element: <AppLayout />,
         children: [
@@ -92,6 +97,8 @@ const router = createBrowserRouter([
               { path: '/candidate/applications/:id', ...page(candidate, (m) => m.ApplicationPage) },
               { path: '/candidate/practice', ...page(candidate, (m) => m.PracticePage) },
               { path: '/candidate/practice/:id', ...page(candidate, (m) => m.PracticeSetPage) },
+              { path: '/candidate/assessments', ...page(candidate, (m) => m.AssessmentsPage) },
+              { path: '/candidate/assessments/:id', ...page(candidate, (m) => m.AssessmentIntroPage) },
             ],
           },
           {
@@ -104,6 +111,9 @@ const router = createBrowserRouter([
               { path: '/recruiter/jobs/:id/edit', ...page(recruiter, (m) => m.RecruiterJobFormPage) },
               { path: '/recruiter/jobs/:id/applicants', ...page(recruiter, (m) => m.ApplicantsPage) },
               { path: '/recruiter/applications/:id', ...page(recruiter, (m) => m.ApplicantPage) },
+              { path: '/recruiter/questions', ...page(recruiter, (m) => m.QuestionBankPage) },
+              { path: '/recruiter/jobs/:id/assessment', ...page(recruiter, (m) => m.JobAssessmentPage) },
+              { path: '/recruiter/assessments/:id', ...page(recruiter, (m) => m.AttemptReviewPage) },
             ],
           },
           {

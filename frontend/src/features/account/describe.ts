@@ -23,6 +23,7 @@ export function deletionSummary(h: Holdings): { goes: string[]; stays: string[] 
         `${count(h.applications, 'application')}, including the copy of your resume each hiring team received and their notes on it`,
       )
     }
+    if (h.assessments) goes.push(`${count(h.assessments, 'assessment')} from hiring teams, with your answers and their marks`)
   }
 
   if (h.role === 'recruiter') {
@@ -36,6 +37,7 @@ export function deletionSummary(h: Holdings): { goes: string[]; stays: string[] 
       if (h.applications) {
         goes.push(`the ${count(h.applications, 'application')} sent to those jobs, with the resume copies. Candidates keep their own accounts.`)
       }
+      if (h.questions) goes.push(`its question bank of ${count(h.questions, 'assessment question')}`)
     }
     if (h.notes) stays.push(`The ${count(h.notes, 'note')} you wrote stay with the applications, without your name.`)
   }

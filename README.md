@@ -17,12 +17,14 @@ Career and recruitment platform. Candidates see how their resume matches a job, 
   - the quote behind every matched skill;
   - the gaps, and what to do next.
 - Apply with a chosen resume and follow the application through its stages.
+- Take timed assessments a hiring team invites them to: one question at a time on a page without distractions, with answers saved as they go and the rules explained before the timer starts.
 - Optional AI writing: interview practice aimed at the job and the gaps, and clearer wording for resume lines. A rewrite that changes a number or a skill is removed.
 
 **For recruiters**
 - Post structured jobs with required and preferred skills.
 - See applicants in the order they applied, each with the evidence for every skill. HireSense never ranks or rejects anyone.
 - Move applications through Applied, In review, Interview, Offer and Not selected, with notes for the hiring team. An optional AI summary is checked against the evidence.
+- Assess applicants in rounds (for example aptitude, then technical) from the organization's question bank, which can start from 19 hand-checked sample questions. Invite an applicant to a round, with extra time when they ask for it. Choice answers mark themselves; written and code answers are marked by the team against a marking guide. Results never move an application on their own.
 
 **For admins**
 - Health of every part, usage counts, accounts that can be suspended, and an activity log that keeps ids and counts, never content.
@@ -73,6 +75,8 @@ All 19, including full-page views, are in [docs/screenshots](docs/screenshots).
 
 PHP 8.2+ (with `pdo_mysql`, `mbstring`, `fileinfo`, `intl`, `zip`), Composer 2, MySQL 8 or MariaDB 10.4+, Node 20+, Python 3.12.
 
+Turn on PHP's OPcache, or every API call reloads all of Laravel and the app feels slow (XAMPP ships with it off). In `php.ini`, set `zend_extension=opcache`, `opcache.enable=1` and, so code changes show at once, `opcache.revalidate_freq=0`. Then restart `php artisan serve`. On one laptop this took each call from about 0.22 s to 0.08 s. `php artisan serve` answers one request at a time on Windows, so this matters most when a page asks for several things at once.
+
 ## Run locally
 
 Start MySQL/MariaDB first (e.g. from the XAMPP control panel). Then, in four terminals:
@@ -104,8 +108,9 @@ cd frontend
 npm install                 # first time only
 npm run dev
 
-# 5. Optional: the scheduler. Once a day it removes activity-log entries older than
-#    AUDIT_RETENTION_DAYS (90 by default). `php artisan model:prune` does the same once.
+# 5. The scheduler. Every minute it submits assessments whose time ran out while the page was
+#    closed; once a day it removes activity-log entries older than AUDIT_RETENTION_DAYS (90 by
+#    default). Without it, those assessments are submitted when someone next opens them.
 cd backend
 php artisan schedule:work
 ```
@@ -177,7 +182,7 @@ cd frontend;   npm test                    # unit and component tests (Vitest)
 cd frontend;   npm run lint; npm run build # lint, type-check, build
 ```
 
-**Browser journeys (Playwright).** They drive the real app through the blueprint's demo scenario: a recruiter posts a job, and a candidate uploads a resume, reads the estimate and applies. The hiring team then reviews and moves the application, another candidate is refused access, and the admin checks the activity log and suspends and reactivates an account. Every account they create is fictional and new on each run, so they add rows to your dev database. Start the whole stack first (all four terminals above, with the demo accounts seeded), then:
+**Browser journeys (Playwright).** They drive the real app through the blueprint's demo scenario: a recruiter posts a job, and a candidate uploads a resume, reads the estimate and applies. The hiring team then reviews and moves the application, sets up an assessment round and invites the candidate, who takes it, and the team marks the written answer. Another candidate is refused access, and the admin checks the activity log and suspends and reactivates an account. Every account they create is fictional and new on each run, so they add rows to your dev database. Start the whole stack first (all four terminals above, with the demo accounts seeded), then:
 
 ```powershell
 cd frontend
@@ -218,21 +223,22 @@ cd backend;    php artisan hiresense:database-doc                               
   | Resume uploads | 10 a minute, 60 a day |
   | Analyses, applications and re-reads | 20 a minute, 300 a day, shared |
   | AI writing | 6 a minute, 60 a day |
+  | Saving assessment answers | 180 a minute |
   | Other changes (including deletions and withdrawals) | 60 a minute |
   | Every request, reads included | 240 a minute |
-- **Activity log:** records who signed in (or failed to), uploaded, analysed, applied, changed a stage, added a note, viewed an applicant's resume, changed a job, used AI writing, and suspended or reactivated an account. It also records password reset requests and resets, password changes, email confirmations, data downloads and account deletions.
+- **Activity log:** records who signed in (or failed to), uploaded, analysed, applied, changed a stage, added a note, viewed an applicant's resume, changed a job, used AI writing, changed the question bank or a job's assessment rounds, sent or cancelled an assessment invitation, started or submitted an assessment, marked an answer, and suspended or reactivated an account. It also records password reset requests and resets, password changes, email confirmations, data downloads and account deletions.
   - It keeps ids, sizes and lengths, never content: no note text, file names or typed passwords. A failed sign-in doesn't store the email that was typed.
   - Entries can't be edited, and are removed after `AUDIT_RETENTION_DAYS`.
 - **Passwords and email links:**
   - "Forgot your password?" answers the same way whether or not an account exists, so it can't be used to find out who has signed up.
   - A reset link works once, for an hour. A confirmation link works for a day, and stops working if the address changes.
   - Choosing a new password signs out every other browser and ends "remember me" everywhere; the browser it was changed in stays signed in. Changing a password or deleting the account asks for the current password.
-- **Deleting an account** removes the account and what it owns at once: resumes and their files, analyses, applications with the resume copies sent, and AI-written text.
+- **Deleting an account** removes the account and what it owns at once: resumes and their files, analyses, applications with the resume copies sent and the assessments taken for them, and AI-written text.
   - A recruiter's jobs move to a colleague. The last recruiter of an organisation deletes the organisation, its jobs and the applications sent to them; the candidates keep their own accounts and resumes.
   - Notes the person wrote for a hiring team stay, without their name. The activity log keeps its entries until `AUDIT_RETENTION_DAYS`, with the person's id removed.
   - The only admin can't delete their account.
 - **Download my data:** a zip with a README: the account, resumes with their PDFs, skills, analyses, applications with the resume copy each one sent, AI-written text and the account's activity log, as JSON.
-  - A candidate's download leaves out what a hiring team wrote about them (notes and AI summaries): those are the team's records.
+  - A candidate's download includes the questions and their own answers from every assessment. It leaves out what a hiring team wrote about them (notes and AI summaries) and the answer keys and marks: those are the team's records.
   - A recruiter's download has their jobs and the notes they wrote, but not applicants' resumes or analyses, which belong to the candidates.
 - **Suspension:** a suspended account is signed out on its very next request, and the sign-in page tells them why. Signing out is the only signed-in action a suspended account can still take; a test fails if any other signed-in route skips this check.
 - **Headers:** the API sends `nosniff`, `X-Frame-Options: DENY`, a no-content CSP on JSON, and HSTS over HTTPS. It doesn't advertise its PHP version.
@@ -246,6 +252,7 @@ cd backend;    php artisan hiresense:database-doc                               
 - Candidates review the skills read from their resume and can correct them before any match.
 - Recruiters see applicants in the order they applied, never ranked by score. People move each application through its stages; nothing is accepted or rejected automatically, and every change is logged with who made it.
 - A candidate sees the same estimate and evidence the hiring team sees for their application, but never the team's internal notes.
+- Assessment marks are a record for the hiring team to read with everything else. A pass mark is only a guide shown next to them; nobody is invited, moved on or turned down automatically. Candidates are told the rules before the timer starts, and can ask for extra time.
 - Name, photo, age, gender, address and other protected traits are never used in matching.
 - AI-written text is always labelled with the model that wrote it, and can be edited, dismissed or deleted. The model only words things: facts go in with ids it must point at, and the code fills in the real quotes. Rewrites that change a number or a skill, and notes that pass a verdict or misstate the evidence, are removed before anyone sees them. The overview the hiring team reads is computed from the analysis, not written by the model.
 - Resume and job text is treated as untrusted when it goes to a model: contact details are removed, and text that tries to give the model instructions is neutralised.

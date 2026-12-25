@@ -58,6 +58,19 @@ describe('actorLabel', () => {
   })
 })
 
+describe('assessment entries', () => {
+  it('describes invitations, submissions and marking without content', () => {
+    expect(detailChips({ application_id: 7, round_type: 'aptitude', days: 3, extra_minutes: 15 })).toEqual([
+      'Application #7',
+      'Aptitude round',
+      '15 extra minutes',
+    ])
+    expect(detailChips({ by: 'time_up', answered: 5, questions: 8 })).toEqual(['Time ran out', '5 of 8 answered'])
+    expect(detailChips({ question: 3, marks: 1.5, previous: null })).toEqual(['Question 3: 1.5 marks'])
+    expect(subjectLabel({ type: 'assessment_attempt', id: 4, name: null })).toBe('Assessment #4')
+  })
+})
+
 describe('deviceLabel', () => {
   it('summarises common browsers', () => {
     const edge = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0'

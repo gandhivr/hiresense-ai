@@ -14,11 +14,13 @@ const NAV: Record<Role, { to: string; label: string; end?: boolean }[]> = {
     { to: '/candidate/targets', label: 'My targets' },
     { to: '/candidate/analyses', label: 'Analyses' },
     { to: '/candidate/applications', label: 'Applications' },
+    { to: '/candidate/assessments', label: 'Assessments' },
     { to: '/candidate/practice', label: 'Practice' },
   ],
   recruiter: [
     { to: '/recruiter', label: 'Dashboard', end: true },
     { to: '/recruiter/jobs', label: 'Jobs' },
+    { to: '/recruiter/questions', label: 'Question bank' },
   ],
   admin: [
     { to: '/admin', label: 'Overview', end: true },
@@ -49,6 +51,8 @@ export default function AppLayout() {
   // "loading" while the next page's code downloads (first visit to an area; see App.tsx).
   const changingPage = useNavigation().state === 'loading'
   const nav = user ? NAV[user.role] : []
+  // A long menu needs a wider screen before it fits in the header beside the account buttons.
+  const long = nav.length > 7
   const compactNav = useRef<HTMLElement>(null)
 
   // On narrow screens the menu scrolls sideways: keep the current page's item in view.
@@ -73,7 +77,10 @@ export default function AppLayout() {
               <Logo />
             </Link>
             {nav.length > 0 && (
-              <nav className="hidden items-center gap-1 rounded-full border border-slate-200/70 bg-slate-100/60 p-1 lg:flex" aria-label="Main">
+              <nav
+                className={`hidden items-center gap-1 rounded-full border border-slate-200/70 bg-slate-100/60 p-1 ${long ? 'xl:flex' : 'lg:flex'}`}
+                aria-label="Main"
+              >
                 {nav.map((item) => (
                   <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => pill(isActive)}>
                     {item.label}
@@ -113,7 +120,7 @@ export default function AppLayout() {
         {nav.length > 0 && (
           <nav
             ref={compactNav}
-            className="flex gap-1 overflow-x-auto border-t border-slate-200/50 px-4 py-2 lg:hidden"
+            className={`flex gap-1 overflow-x-auto border-t border-slate-200/50 px-4 py-2 ${long ? 'xl:hidden' : 'lg:hidden'}`}
             aria-label="Main (compact)"
           >
             {nav.map((item) => (

@@ -64,6 +64,12 @@ class Application extends Model
         return $this->hasMany(ApplicationEvent::class)->orderBy('id');
     }
 
+    /** Assessment invitations and attempts (Phase 10), one per round at most. */
+    public function attempts(): HasMany
+    {
+        return $this->hasMany(AssessmentAttempt::class)->orderBy('id');
+    }
+
     /** Records a stage change (or the first stage, when $from is null) in the timeline. */
     public function recordStage(?ApplicationStage $from, ApplicationStage $to, ?User $actor): void
     {

@@ -5,6 +5,7 @@ import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui
 import SummaryCard from '../../features/ai/SummaryCard'
 import { AnalysisReport } from '../../features/analyses/Report'
 import { EstimateState, StageBadge, StageTrack, Timeline } from '../../features/applications/components'
+import ApplicantAssessmentsCard from '../../features/assessments/ApplicantAssessments'
 import {
   RECRUITER_STAGES,
   stageLabel,
@@ -84,6 +85,7 @@ export default function ApplicantPage() {
 
         <aside className="space-y-6">
           <StageCard key={a.stage} applicant={a} />
+          <ApplicantAssessmentsCard applicationId={a.id} jobId={a.job?.id} stage={a.stage} />
           <NotesCard applicant={a} />
           <section className={`p-5 ${card}`}>
             <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Activity</h2>

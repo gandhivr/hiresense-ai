@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\AttemptStatus;
+use App\Enums\RoundType;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * An applicant's invitation to a round, and then their one attempt at it. The round's title,
+ * type and time are copied when the invitation is sent; the questions, with the answer key,
+ * when the candidate starts. Every field is written by code.
+ */
+class AssessmentAttempt extends Model
+{
+    /** Answers saved this many seconds after the deadline still count: the request was on its way. */
+    public const GRACE_SECONDS = 15;
+
+    protected $guarded = ['*'];
+
+    /** The answer key is in the paper; clients get it only through the resources. */
+    protected $hidden = ['paper'];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => AttemptStatus::class,
+            'round_type' => RoundType::class,
+            'duration_minutes' => 'integer',
+            'extra_minutes' => 'integer',
+            'paper' => 'array',
+            'available_until' => 'datetime',
+            'started_at' => 'datetime',
+            'deadline_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'marks_awarded' => 'float',
+            'marks_available' => 'integer',
+        ];
+    }
+
+    public function application(): BelongsTo
+    {
+        return $this->belongsTo(Application::class);
+    }
+
+    public function round(): BelongsTo
+    {
+        return $this->belongsTo(AssessmentRound::class, 'assessment_round_id');
+    }
+
+    public function inviter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invited_by');
+    }
+
+    public function answers(): HasMany
+    {
+        return $this->hasMany(AssessmentAnswer::class)->orderBy('position');
+    }
+
+    /** invited, expired, in_progress or submitted. */
+    public function displayStatus(): string
+    {
+        return $this->isExpired() ? 'expired' : $this->status->value;
+    }
+
+    /** An invitation that wasn't started in time. */
+    public function isExpired(): bool
+    {
+        return $this->status === AttemptStatus::Invited && $this->available_until !== null && $this->available_until->isPast();
+    }
+
+    public function minutesAllowed(): int
+    {
+        return $this->duration_minutes + $this->extra_minutes;
+    }
+
+    /** Started, and its time (plus the grace for requests on their way) has run out. */
+    public function isPastDeadline(): bool
+    {
+        return $this->status === AttemptStatus::InProgress
+            && $this->deadline_at !== null
+            && now()->greaterThan($this->deadline_at->copy()->addSeconds(self::GRACE_SECONDS));
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function questions(): array
+    {
+        return $this->paper ?? [];
+    }
+
+    /** Submitted answers still waiting for a person to mark them. */
+    public function unmarkedCount(): int
+    {
+        if ($this->status !== AttemptStatus::Submitted) {
+            return 0;
+        }
+
+        return $this->relationLoaded('answers')
+            ? $this->answers->whereNull('marks_awarded')->count()
+            : $this->answers()->whereNull('marks_awarded')->count();
+    }
+}

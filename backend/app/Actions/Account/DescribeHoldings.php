@@ -7,6 +7,7 @@ use App\Models\AiGeneration;
 use App\Models\AnalysisRun;
 use App\Models\Application;
 use App\Models\ApplicationNote;
+use App\Models\AssessmentAttempt;
 use App\Models\JobPosting;
 use App\Models\User;
 
@@ -32,6 +33,8 @@ final class DescribeHoldings
                 'resumes' => $user->resumes()->count(),
                 'analyses' => AnalysisRun::where('user_id', $user->id)->whereNull('application_id')->count(),
                 'applications' => $user->applications()->count(),
+                // Invitations and answers go with the applications.
+                'assessments' => AssessmentAttempt::whereIn('application_id', $user->applications()->select('id'))->count(),
                 'job_targets' => $user->jobTargets()->count(),
                 'ai_writing' => AiGeneration::where('user_id', $user->id)->count(),
             ],
@@ -59,6 +62,8 @@ final class DescribeHoldings
             'applications' => $colleagues > 0 || ! $org
                 ? 0
                 : Application::whereIn('job_posting_id', JobPosting::where('organization_id', $org->id)->select('id'))->count(),
+            // The question bank is the organization's: it goes only with the organization.
+            'questions' => $colleagues > 0 || ! $org ? 0 : $org->questions()->count(),
             'notes' => ApplicationNote::where('author_id', $user->id)->count(),
         ];
     }

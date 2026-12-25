@@ -51,6 +51,16 @@ export interface MyApplication {
   resume: ApplicationResume
   analysis?: Analysis | null
   timeline?: TimelineEntry[]
+  /** Detail view only: assessment invitations from the hiring team. Never marks. */
+  assessments?: {
+    id: number
+    status: 'invited' | 'expired' | 'in_progress' | 'submitted'
+    title: string
+    type_label: string
+    minutes: number
+    available_until: string | null
+    submitted_at: string | null
+  }[]
 }
 
 export interface Coverage {

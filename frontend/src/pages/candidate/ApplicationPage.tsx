@@ -5,8 +5,9 @@ import { InterviewPrep } from '../../features/ai/PreparePanel'
 import { AnalysisReport } from '../../features/analyses/Report'
 import { EstimateState, StageTrack, Timeline } from '../../features/applications/components'
 import { stageLabel, useMyApplication, useWithdraw, type MyApplication, type Stage } from '../../features/applications/hooks'
+import { AttemptStatusChip } from '../../features/assessments/components'
 import { ApiError } from '../../lib/api'
-import { formatBytes, formatDate } from '../../lib/format'
+import { formatBytes, formatDate, formatDateTime } from '../../lib/format'
 import { btn, card } from '../../lib/styles'
 
 /** What each stage means for the candidate, in plain words. */
@@ -81,6 +82,8 @@ export default function ApplicationPage() {
         </div>
       </section>
 
+      {(app.assessments ?? []).length > 0 && <AssessmentsCard assessments={app.assessments ?? []} />}
+
       {app.stage === 'interview' && app.analysis?.status === 'completed' && <InterviewPrep run={app.analysis} />}
 
       <div className="grid gap-6 md:grid-cols-[1fr_1.4fr]">
@@ -120,6 +123,43 @@ export default function ApplicationPage() {
         </EstimateState>
       </section>
     </article>
+  )
+}
+
+/** Assessments the hiring team has invited the candidate to for this application. */
+function AssessmentsCard({ assessments }: { assessments: NonNullable<MyApplication['assessments']> }) {
+  return (
+    <section className={`p-5 sm:p-6 ${card}`} aria-labelledby="app-assessments">
+      <h2 id="app-assessments" className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+        Assessments from the hiring team
+      </h2>
+      <ul className="mt-4 divide-y divide-slate-100">
+        {assessments.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-semibold text-ink-900">{a.title}</p>
+                <AttemptStatusChip status={a.status} viewer="candidate" />
+              </div>
+              <p className="mt-0.5 text-sm text-slate-500">
+                {a.type_label} · {a.minutes} minutes
+                {a.status === 'invited' && ` · start by ${formatDateTime(a.available_until)}`}
+                {a.status === 'submitted' && ` · submitted ${formatDate(a.submitted_at)}`}
+              </p>
+            </div>
+            {a.status === 'in_progress' ? (
+              <Link to={`/candidate/assessments/${a.id}/take`} className={btn.primary}>
+                Continue
+              </Link>
+            ) : (
+              <Link to={`/candidate/assessments/${a.id}`} className={a.status === 'invited' ? btn.primary : btn.secondary}>
+                {a.status === 'invited' ? 'Read and start' : 'Details'}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
