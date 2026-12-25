@@ -11,7 +11,7 @@ flowchart LR
         static["Built app<br/>HTML, JS, CSS, fonts"]
         api["Laravel 12 API<br/>/api/v1, Sanctum session"]
     end
-    db[("MariaDB<br/>24 tables")]
+    db[("MariaDB<br/>25 tables")]
     disk[("Private disk<br/>resume PDFs")]
     worker["Queue worker<br/>ParseResume, RunAnalysis,<br/>RunAiGeneration, emails"]
     scheduler["Scheduler<br/>closes timed-out assessments,<br/>prunes the activity log"]

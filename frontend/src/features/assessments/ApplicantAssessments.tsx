@@ -10,7 +10,7 @@ import { useApplicantAssessments, useCancelInvite, useInvite, type ApplicantAsse
 
 const DAYS = [1, 2, 3, 5, 7, 14]
 
-/** The applicant's assessment rounds, on their page in the hiring team's view: invite, cancel, open results. */
+/** The applicant's assessment rounds, on their page in the hiring team's view: invite, cancel, open results, allow a retest. */
 export default function ApplicantAssessmentsCard({ applicationId, jobId, stage }: { applicationId: number; jobId?: number; stage: Stage }) {
   const { data, isLoading, error } = useApplicantAssessments(applicationId)
   const closed = stage === 'withdrawn' || stage === 'rejected'
@@ -39,7 +39,7 @@ export default function ApplicantAssessmentsCard({ applicationId, jobId, stage }
               key={round.id}
               step={i + 1}
               round={round}
-              attempt={data.attempts.find((a) => a.round_id === round.id)}
+              tries={data.attempts.filter((a) => a.round_id === round.id).sort((a, b) => a.try_number - b.try_number)}
               applicationId={applicationId}
               closed={closed}
             />
@@ -56,19 +56,23 @@ export default function ApplicantAssessmentsCard({ applicationId, jobId, stage }
 function RoundStatus({
   step,
   round,
-  attempt,
+  tries,
   applicationId,
   closed,
 }: {
   step: number
   round: ApplicantAssessments['rounds'][number]
-  attempt?: AttemptReview
+  /** This applicant's tries at the round, oldest first. */
+  tries: AttemptReview[]
   applicationId: number
   closed: boolean
 }) {
   const [inviting, setInviting] = useState(false)
   const cancel = useCancelInvite()
+  const attempt = tries.at(-1)
+  const earlier = tries.slice(0, -1)
   const canInvite = !closed && (!attempt || attempt.status === 'expired')
+  const canRetest = !closed && attempt?.status === 'submitted'
 
   return (
     <li className="rounded-xl bg-slate-50/80 p-3">
@@ -76,6 +80,7 @@ function RoundStatus({
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
             {step} · {round.type_label}
+            {attempt && attempt.try_number > 1 && ` · Try ${attempt.try_number}`}
           </p>
           <p className="truncate text-sm font-semibold text-ink-900">{round.title}</p>
         </div>
@@ -123,7 +128,35 @@ function RoundStatus({
           {attempt ? 'Invite again' : 'Invite'}
         </button>
       )}
-      {canInvite && inviting && <InviteForm applicationId={applicationId} round={round} onDone={() => setInviting(false)} />}
+      {canRetest && !inviting && (
+        <button
+          className="mt-2 w-full rounded-lg py-1.5 text-xs font-semibold text-brand-600 hover:bg-brand-50"
+          disabled={round.questions === 0}
+          onClick={() => setInviting(true)}
+        >
+          Allow a retest
+        </button>
+      )}
+      {(canInvite || canRetest) && inviting && (
+        <InviteForm applicationId={applicationId} round={round} retest={canRetest} onDone={() => setInviting(false)} />
+      )}
+      {attempt?.retest_reason && <p className="mt-2 break-words text-xs text-slate-500">Retest because: {attempt.retest_reason}</p>}
+      {earlier.length > 0 && (
+        <ul className="mt-3 space-y-1.5 border-t border-slate-200 pt-3 text-xs text-slate-600" aria-label="Earlier tries">
+          {earlier.map((a) => (
+            <li key={a.id} className="flex items-center justify-between gap-2">
+              <span>
+                Try {a.try_number}
+                {a.marks && ` · ${marksSummary(a.marks.awarded, a.marks.available)}`}
+                {a.marks && a.marks.to_mark > 0 && <span className="font-semibold text-amber-700"> · {a.marks.to_mark} to mark</span>}
+              </span>
+              <Link to={`/recruiter/assessments/${a.id}`} className="shrink-0 font-semibold text-brand-600 hover:underline">
+                Open
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <ErrorText error={cancel.error} />
     </li>
   )
@@ -132,14 +165,19 @@ function RoundStatus({
 function InviteForm({
   applicationId,
   round,
+  retest,
   onDone,
 }: {
   applicationId: number
   round: ApplicantAssessments['rounds'][number]
+  /** They have already submitted this round, so the team says why they get another try. */
+  retest: boolean
   onDone: () => void
 }) {
   const [days, setDays] = useState(3)
   const [extra, setExtra] = useState('0')
+  const [monitored, setMonitored] = useState(round.monitored)
+  const [reason, setReason] = useState('')
   const invite = useInvite(applicationId)
 
   return (
@@ -147,12 +185,36 @@ function InviteForm({
       className="mt-3 space-y-2 border-t border-slate-200 pt-3"
       onSubmit={(e) => {
         e.preventDefault()
-        invite.mutate({ round_id: round.id, days, extra_minutes: Number(extra) || 0 }, { onSuccess: onDone })
+        invite.mutate(
+          { round_id: round.id, days, extra_minutes: Number(extra) || 0, monitored, ...(retest && { retest_reason: reason.trim() }) },
+          { onSuccess: onDone },
+        )
       }}
     >
       <p className="text-xs text-slate-600">
         {round.questions} questions in {round.duration_minutes} minutes. The timer starts when the candidate presses Start.
       </p>
+      {retest && (
+        <>
+          <label className="block text-xs font-medium text-slate-600">
+            Why a retest?
+            <input
+              className={`${input} mt-1 py-1.5`}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={200}
+              required
+              placeholder="For example: their internet stopped"
+            />
+          </label>
+          <p className="text-[11px] text-slate-500">
+            Only your team sees the reason. The earlier try is kept.{' '}
+            {round.pool > round.questions
+              ? 'They get questions they haven’t seen first.'
+              : 'They get the same questions, because this round gives everyone all of its questions.'}
+          </p>
+        </>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs font-medium text-slate-600">
           Start within
@@ -169,13 +231,22 @@ function InviteForm({
           <input className={`${input} mt-1 py-1.5`} type="number" min={0} max={240} value={extra} onChange={(e) => setExtra(e.target.value)} />
         </label>
       </div>
-      <p className="text-[11px] text-slate-400">Extra time is for adjustments a candidate has asked for.</p>
+      {round.monitored && (
+        <label className="flex items-start gap-2 text-xs text-slate-600">
+          <input type="checkbox" className="mt-0.5 accent-brand-600" checked={monitored} onChange={(e) => setMonitored(e.target.checked)} />
+          Monitor this candidate’s test
+        </label>
+      )}
+      <p className="text-[11px] text-slate-400">
+        Extra time{round.monitored ? ' and turning monitoring off are' : ' is'} for adjustments a candidate has asked for, such as using a
+        screen reader.
+      </p>
       <div className="flex gap-2">
         <button type="button" className={`${btn.secondary} flex-1 px-3 py-1.5`} onClick={onDone}>
           Cancel
         </button>
         <button type="submit" className={`${btn.primary} flex-1 px-3 py-1.5`} disabled={invite.isPending}>
-          {invite.isPending ? 'Sending…' : 'Send invitation'}
+          {invite.isPending ? 'Sending…' : retest ? 'Send retest' : 'Send invitation'}
         </button>
       </div>
       <ErrorText error={invite.error} />

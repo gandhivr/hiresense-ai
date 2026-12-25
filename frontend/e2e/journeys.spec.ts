@@ -249,14 +249,36 @@ test.describe.serial('HireSense journeys', () => {
     page.once('dialog', (d) => void d.accept())
     await page.getByRole('button', { name: 'Start: 10 minutes' }).click()
     await expect(page).toHaveURL(new RegExp(`/candidate/assessments/${state.attemptId}/take$`))
+
+    // The round is monitored: the questions wait behind the full-screen step.
+    await expect(page.getByRole('heading', { name: 'Go full screen to continue' })).toBeVisible()
+    await page.getByRole('button', { name: 'Go full screen', exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('timer')).toBeVisible()
+    await expect(page.getByTestId('watermark')).toContainText(candidate.email)
+
+    // Look away for a moment, then press Print Screen.
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.waitForTimeout(1500)
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await page.keyboard.press('PrintScreen')
 
     // One right answer, one wrong one, and a written answer for the team to mark.
     for (let i = 0; i < 3; i++) {
       const question = (await page.locator('#question-heading').textContent()) ?? ''
       if (question.includes('meticulous')) await page.getByText('Careful and precise', { exact: true }).click()
       else if (question.includes('filters groups')) await page.getByText('WHERE', { exact: true }).click()
-      else await page.getByLabel('Your answer').fill('A process has its own memory; threads inside it share that memory.')
+      else {
+        const box = page.getByLabel('Your answer')
+        // Pasting from outside is blocked; the text never arrives.
+        await box.evaluate((el) => {
+          const data = new DataTransfer()
+          data.setData('text/plain', 'copied from a website')
+          el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+        })
+        await expect(box).toHaveValue('')
+        await box.pressSequentially('A process has its own memory; threads share it.')
+      }
       await expect(page.getByText('Saved', { exact: true })).toBeVisible()
       await page.getByRole('button', { name: i < 2 ? 'Next' : 'Review and submit' }).click()
     }
@@ -275,11 +297,53 @@ test.describe.serial('HireSense journeys', () => {
     await expect(team).toHaveURL(new RegExp(`/recruiter/assessments/${state.attemptId}$`))
     await expect(team.getByText('1 answer to mark: counted as 0 until you do')).toBeVisible()
     await expect(team.getByText('Marked automatically', { exact: true })).toHaveCount(2)
+    // What the page noticed is there as facts, without what was pasted.
+    const report = team.getByRole('region', { name: 'During the test' })
+    for (const fact of ['Left the test page', 'Tried to paste text (blocked)', 'Pressed the Print Screen key']) {
+      await expect(report.getByRole('listitem').filter({ hasText: fact }).first()).toContainText('1×')
+    }
+    await expect(report).not.toContainText('Text appeared all at once')
+    await expect(report).not.toContainText('copied from a website')
     const written = team.getByRole('listitem').filter({ hasText: 'process and a thread' })
     await written.getByLabel('Marks (out of 2)').fill('1.5')
     await written.getByRole('button', { name: 'Save' }).click()
     await expect(written.getByText(`Marked by ${recruiter.name}`, { exact: false })).toBeVisible()
     await expect(team.getByRole('region', { name: 'Summary' })).toContainText('2.5 / 4')
+  })
+
+  test('the hiring team allows a retest, and the first try stays', async () => {
+    const team = pages.recruiter!
+    const reason = 'Their internet stopped halfway'
+    await team.goto(`/recruiter/applications/${state.applicationId}`)
+    const rounds = team.getByRole('region', { name: 'Assessments' })
+    await rounds.getByRole('button', { name: 'Allow a retest' }).click()
+    await rounds.getByLabel('Why a retest?').fill(reason)
+    await rounds.getByRole('button', { name: 'Send retest' }).click()
+    await expect(rounds.getByText('Invited', { exact: true })).toBeVisible()
+    await expect(rounds.getByRole('list', { name: 'Earlier tries' })).toContainText('Try 1 · 2.5 of 4 marks')
+
+    // The candidate sees a retest to start, but not the team's reason.
+    const page = pages.candidate!
+    await page.goto('/candidate/assessments')
+    await expect(page.getByText('Retest · try 2')).toBeVisible()
+    await page.getByRole('link', { name: 'Read and start' }).click()
+    await expect(page.getByText('This is a retest (try 2).', { exact: false })).toBeVisible()
+    expect(await page.content()).not.toContain(reason)
+
+    // The first try is still there, with a way between the two.
+    await rounds.getByRole('link', { name: 'Open' }).click()
+    await expect(team).toHaveURL(new RegExp(`/recruiter/assessments/${state.attemptId}$`))
+    await expect(team.getByRole('region', { name: 'Summary' })).toContainText('2.5 / 4')
+    await team.getByRole('navigation', { name: 'Tries' }).getByRole('link', { name: 'Try 2' }).click()
+    await expect(team.getByText('Not taken yet', { exact: true })).toBeVisible()
+    await expect(team.getByText(`Retest because: ${reason}`)).toBeVisible()
+
+    // Cancelling the retest leaves only the first try.
+    await team.getByRole('link', { name: 'Back to applicant' }).click()
+    team.once('dialog', (d) => void d.accept())
+    await rounds.getByRole('button', { name: 'Cancel invitation' }).click()
+    await expect(rounds.getByRole('button', { name: 'Allow a retest' })).toBeVisible()
+    await expect(rounds.getByRole('list', { name: 'Earlier tries' })).toHaveCount(0)
   })
 
   test('another candidate can’t reach this resume or application', async ({ browser }) => {

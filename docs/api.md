@@ -40,6 +40,7 @@ Without the `Referer`, Sanctum treats the request as coming from somewhere else 
 - **Slow work answers 202.** Reading a resume, calculating an estimate and AI writing run in the background. Poll the record (`GET /resumes/{id}`, `GET /analyses/{id}`, `GET /ai/generations/{id}`) until its status is `parsed`/`completed` or `failed`. A failed record has a message written for a person, not a stack trace.
 - **Asking twice is safe.** Starting an analysis or AI writing that is already queued returns the one in progress (200) instead of starting another.
 - **Timed assessments use the server's clock.** Responses about a running assessment include `meta.server_now`, and a page counts down against that, not the device's clock. After the deadline (plus 15 seconds for answers still on their way) saving an answer is refused with a 422 on `answer`, and the assessment is submitted with what was saved.
+- **A monitored assessment is answered in one window.** The page makes up a window id and sends it to `POST /assessments/{id}/open`; the last window to open may answer. Saving an answer or reporting events from any other window gets a 422 on `window`. Events say how long ago they happened (`ago_ms`), and the server sets the time.
 
 | Status | Means |
 |---|---|
@@ -71,8 +72,8 @@ Without the `Referer`, Sanctum treats the request as coming from somewhere else 
 | | `POST /recruiter/applications/{id}/summary` | The job's hiring team |
 | | `GET /ai/status` (is AI writing on and ready), `GET /ai/generations/{id}` | Signed in; a generation only to whoever may see what it is about |
 | Assessments | `GET`, `POST /recruiter/questions`, `PUT`/`DELETE /recruiter/questions/{id}`, `POST /recruiter/questions/samples` (adds the 19 sample questions); `GET`, `POST /recruiter/jobs/{job}/rounds`, `PUT /recruiter/jobs/{job}/rounds/order`, `PUT`/`DELETE /recruiter/rounds/{id}` | Recruiters, for their organization |
-| | `GET`, `POST /recruiter/applications/{id}/assessments` (invite: `round_id`, `days`, `extra_minutes`), `GET /recruiter/assessments/{id}` (answers, keys and marks once submitted), `DELETE /recruiter/assessments/{id}` (cancel, only before it starts), `PUT /recruiter/assessments/{id}/answers/{position}/marks` (`marks`, in steps of 0.5) | The job's hiring team |
-| | `GET /assessments`, `GET /assessments/{id}`, `POST /assessments/{id}/start`, `PUT /assessments/{id}/answers/{position}` (`selected_options` or `text`), `POST /assessments/{id}/submit` | The invited candidate; never the answer key or the marks |
+| | `GET`, `POST /recruiter/applications/{id}/assessments` (invite: `round_id`, `days`, `extra_minutes`, `monitored: false` to turn monitoring off for this candidate, and `retest_reason`, needed once they have submitted this round: it adds a new try and keeps the earlier ones), `GET /recruiter/assessments/{id}` (answers, keys, marks and what monitoring recorded, once submitted), `DELETE /recruiter/assessments/{id}` (cancel, only before it starts), `PUT /recruiter/assessments/{id}/answers/{position}/marks` (`marks`, in steps of 0.5) | The job's hiring team |
+| | `GET /assessments`, `GET /assessments/{id}`, `POST /assessments/{id}/start`, `PUT /assessments/{id}/answers/{position}` (`selected_options` or `text`, plus `window` when monitored), `POST /assessments/{id}/submit`; when monitored, `POST /assessments/{id}/open` (`window`) and `POST /assessments/{id}/events` (`window`, up to 50 `events`) | The invited candidate; never the answer key or the marks |
 | Dashboards | `GET /candidate/dashboard`, `GET /recruiter/dashboard` | That role |
 | Admin | `GET /admin/overview`, `GET /admin/users`, `PATCH /admin/users/{id}` (suspend or reactivate), `GET /admin/audit-logs` | Admins |
 

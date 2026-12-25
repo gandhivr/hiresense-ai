@@ -64,7 +64,7 @@ class Application extends Model
         return $this->hasMany(ApplicationEvent::class)->orderBy('id');
     }
 
-    /** Assessment invitations and attempts (Phase 10), one per round at most. */
+    /** Assessment invitations and attempts (Phase 10): one per round, plus any retests, oldest first. */
     public function attempts(): HasMany
     {
         return $this->hasMany(AssessmentAttempt::class)->orderBy('id');

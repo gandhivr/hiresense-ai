@@ -174,6 +174,7 @@ function RoundRow({
             </dd>
           </div>
           {r.shuffle && <dd>Shuffled</dd>}
+          <dd>{r.monitored ? 'Monitored' : 'Not monitored'}</dd>
           {r.pass_mark && <dd>Pass mark guide {r.pass_mark}%</dd>}
           <dd className="text-slate-400">
             {invited} {invited === 1 ? 'applicant' : 'applicants'} invited

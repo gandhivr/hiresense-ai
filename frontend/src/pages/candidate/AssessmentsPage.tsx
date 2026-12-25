@@ -63,6 +63,7 @@ function AttemptRow({ attempt: a }: { attempt: Attempt }) {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold text-ink-900">{a.round.title}</p>
+          {a.try_number > 1 && <span className="text-sm text-slate-500">Retest · try {a.try_number}</span>}
           <AttemptStatusChip status={a.status} viewer="candidate" />
         </div>
         <p className="mt-1 text-sm text-slate-500">

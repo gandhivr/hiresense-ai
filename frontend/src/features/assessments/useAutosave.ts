@@ -13,9 +13,10 @@ const RETRY_DELAY = 4000
  * (a network blip, a rate limit) is tried again until it goes through or the attempt closes.
  *
  * `onClosed` is called when the server says the attempt no longer takes answers (time is up, or
- * it was submitted in another tab).
+ * it was submitted in another tab). In a monitored attempt, `windowId` names this window, and
+ * `onMoved` is called when another one has taken over: nothing more is saved from here.
  */
-export function useAutosave(attemptId: number, onClosed: (message: string) => void) {
+export function useAutosave(attemptId: number, onClosed: (message: string) => void, windowId?: string, onMoved?: () => void) {
   const pending = useRef(new Map<number, AnswerValue>())
   const timers = useRef(new Map<number, number>())
   const inFlight = useRef(new Map<number, Promise<void>>())
@@ -26,6 +27,10 @@ export function useAutosave(attemptId: number, onClosed: (message: string) => vo
   useEffect(() => {
     onClosedRef.current = onClosed
   }, [onClosed])
+  const onMovedRef = useRef(onMoved)
+  useEffect(() => {
+    onMovedRef.current = onMoved
+  }, [onMoved])
 
   const mark = (position: number, state: SaveState) => setStates((s) => (s[position] === state ? s : { ...s, [position]: state }))
   /** Tries a failed save again after a pause (set below, once `send` exists). */
@@ -40,12 +45,18 @@ export function useAutosave(attemptId: number, onClosed: (message: string) => vo
       pending.current.delete(position)
       mark(position, 'saving')
 
-      const request = saveAnswer(attemptId, position, value).then(
+      const request = saveAnswer(attemptId, position, value, windowId).then(
         () => {
           setLastSavedAt(new Date())
           mark(position, pending.current.has(position) ? 'pending' : 'saved')
         },
         (error: unknown) => {
+          if (error instanceof ApiError && error.messagesFor('window').length) {
+            closed.current = true
+            pending.current.clear()
+            onMovedRef.current?.()
+            return
+          }
           // Keep the value unless a newer one is already waiting.
           if (!pending.current.has(position)) pending.current.set(position, value)
           mark(position, 'error')
@@ -65,7 +76,7 @@ export function useAutosave(attemptId: number, onClosed: (message: string) => vo
       inFlight.current.set(position, tracked)
       await tracked
     },
-    [attemptId],
+    [attemptId, windowId],
   )
 
   useEffect(() => {

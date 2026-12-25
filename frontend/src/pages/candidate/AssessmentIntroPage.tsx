@@ -65,6 +65,11 @@ export default function AssessmentIntroPage() {
               <Big value={a.question_count ? `${a.question_count}` : '—'} unit="questions" />
               <Big value="1" unit="attempt" />
             </div>
+            {a.try_number > 1 && (a.status === 'invited' || a.status === 'in_progress') && (
+              <p className="mt-6 text-sm leading-relaxed text-white/85">
+                This is a retest (try {a.try_number}). It starts from the beginning. The hiring team keeps your earlier answers and can read both.
+              </p>
+            )}
             {a.round.instructions && (
               <div className="mt-6 rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">From the hiring team</p>
@@ -89,13 +94,27 @@ export default function AssessmentIntroPage() {
             <Rule icon="check">Answers save as you go. You can move between questions and change them until you submit.</Rule>
             <Rule icon="lock">When time runs out, the answers you’ve saved are submitted for you.</Rule>
             <Rule icon="userCheck">Work on your own, without other people, AI tools or answers from the web. The hiring team wants to see how you think.</Rule>
+            {a.monitored && (
+              <>
+                <Rule icon="eyeOff">
+                  This test is monitored. It asks for full screen, and copying, pasting and right-click are off. Your name appears faintly
+                  across the page.
+                </Rule>
+                <Rule icon="info">
+                  The page records when you leave it or full screen and for how long, blocked copying or pasting, the Print Screen key,
+                  text that appears all at once, a second screen, and opening the test in another window. The hiring team sees this next to
+                  your answers and decides what it means. Your camera, microphone and other tabs are never used or seen, and what you tried
+                  to paste isn’t kept.
+                </Rule>
+              </>
+            )}
             <Rule icon="shield">
               We record when you start and submit, and your answers. The hiring team sees your answers and marks them; you don’t see
               marks here.
             </Rule>
           </ul>
           <p className="mt-5 text-xs text-slate-500">
-            Need adjustments, such as extra time? Ask the hiring team before you start; they can give it with the invitation.
+            Need adjustments, such as extra time{a.monitored ? ' or a test without monitoring' : ''}? Ask the hiring team before you start; they can give it with the invitation.
           </p>
         </section>
       </div>
@@ -112,7 +131,7 @@ function Big({ value, unit }: { value: string; unit: string }) {
   )
 }
 
-function Rule({ icon, children }: { icon: 'history' | 'check' | 'lock' | 'userCheck' | 'shield'; children: ReactNode }) {
+function Rule({ icon, children }: { icon: 'history' | 'check' | 'lock' | 'userCheck' | 'shield' | 'eyeOff' | 'info'; children: ReactNode }) {
   return (
     <li className="flex gap-3">
       <Icon name={icon} className="mt-0.5 size-4 shrink-0 text-brand-500" />

@@ -30,6 +30,8 @@ class AttemptResource extends JsonResource
             'id' => $this->id,
             'application_id' => $this->application_id,
             'status' => $this->displayStatus(),
+            // 2 or more is a retest. Why the team allowed it stays with the team.
+            'try_number' => $this->try_number,
             'round' => [
                 'type' => $this->round_type->value,
                 'type_label' => $this->round_type->label(),
@@ -42,6 +44,8 @@ class AttemptResource extends JsonResource
                 'title' => $job->title,
                 'organization' => $job->relationLoaded('organization') ? $job->organization?->name : null,
             ] : null,
+            // Whether the page watches for leaving, pasting and so on; the rules say so before Start.
+            'monitored' => (bool) $this->monitored,
             'question_count' => $this->paper !== null ? count($this->questions()) : $this->expectedQuestions(),
             'available_until' => $this->available_until?->toIso8601String(),
             'started_at' => $this->started_at?->toIso8601String(),

@@ -7,6 +7,7 @@ use App\Models\AiGeneration;
 use App\Models\AnalysisRun;
 use App\Models\ApplicationNote;
 use App\Models\AssessmentAttempt;
+use App\Models\AssessmentEvent;
 use App\Models\AuditLog;
 use App\Models\JobPosting;
 use App\Models\User;
@@ -149,7 +150,7 @@ final class ExportAccountData
             ])->all();
 
         $applications = $user->applications()
-            ->with(['jobPosting.organization', 'events' => fn ($q) => $q->orderBy('id'), 'attempts.answers'])
+            ->with(['jobPosting.organization', 'events' => fn ($q) => $q->orderBy('id'), 'attempts.answers', 'attempts.events'])
             ->orderBy('id')->get()
             ->map(function ($application) use (&$files) {
                 $file = 'applications/'.$application->id.'-'.self::fileName($application->resume_filename);
@@ -213,6 +214,7 @@ final class ExportAccountData
 
         return [
             'round' => $attempt->round_title,
+            'try' => $attempt->try_number,
             'type' => self::value($attempt->round_type),
             'status' => $attempt->displayStatus(),
             'minutes' => $attempt->minutesAllowed(),
@@ -231,6 +233,14 @@ final class ExportAccountData
                     'your_answer' => $q['options'] === null ? ($answer?->text ?? '') : null,
                 ];
             }, $attempt->questions(), array_keys($attempt->questions())),
+            'monitored' => $attempt->monitored,
+            'recorded_by_the_test_page' => $attempt->events->map(fn (AssessmentEvent $e) => [
+                'what' => $e->type->label(),
+                'when' => self::date($e->occurred_at),
+                'question' => $e->position === null ? null : $e->position + 1,
+                'seconds_away' => $e->seconds,
+                'characters' => $e->characters,
+            ])->all(),
         ];
     }
 

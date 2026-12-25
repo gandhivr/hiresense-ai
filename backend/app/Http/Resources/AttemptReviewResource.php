@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Enums\AttemptStatus;
 use App\Models\AssessmentAnswer;
 use App\Models\AssessmentAttempt;
+use App\Models\AssessmentEvent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -30,6 +31,12 @@ class AttemptReviewResource extends JsonResource
             'application_id' => $this->application_id,
             'round_id' => $this->assessment_round_id,
             'status' => $this->displayStatus(),
+            'try_number' => $this->try_number,
+            'retest_reason' => $this->retest_reason,
+            // In the detail view: every try at this round, this one included.
+            'tries' => $this->when((bool) $application?->relationLoaded('attempts'), fn () => $application->attempts
+                ->map(fn (AssessmentAttempt $a) => ['id' => $a->id, 'try_number' => $a->try_number, 'status' => $a->displayStatus()])
+                ->values()),
             'round' => [
                 'type' => $this->round_type->value,
                 'type_label' => $this->round_type->label(),
@@ -44,6 +51,7 @@ class AttemptReviewResource extends JsonResource
             'deadline_at' => $this->deadline_at?->toIso8601String(),
             'submitted_at' => $this->submitted_at?->toIso8601String(),
             'submitted_by' => $this->submitted_by,
+            'monitored' => (bool) $this->monitored,
             'question_count' => $this->paper !== null ? count($this->questions()) : null,
             'marks' => $submitted ? [
                 'awarded' => $this->marks_awarded ?? 0.0,
@@ -58,6 +66,19 @@ class AttemptReviewResource extends JsonResource
                 'id' => $application->jobPosting?->id,
                 'title' => $application->jobPosting?->title,
             ] : null,
+            // Facts from the candidate's browser, for a person to weigh. Never a verdict.
+            'monitoring' => $this->when((bool) $this->monitored && $this->relationLoaded('events'), fn () => [
+                'connected' => $this->active_window !== null,
+                'events' => $this->events->map(fn (AssessmentEvent $e) => [
+                    'id' => $e->id,
+                    'type' => $e->type->value,
+                    'label' => $e->type->label(),
+                    'position' => $e->position,
+                    'seconds' => $e->seconds,
+                    'characters' => $e->characters,
+                    'occurred_at' => $e->occurred_at?->toIso8601String(),
+                ])->values(),
+            ]),
             'questions' => $this->when($submitted && $answers !== null, fn () => array_map(function (array $q, int $i) use ($answers) {
                 /** @var AssessmentAnswer|null $a */
                 $a = $answers->get($i);

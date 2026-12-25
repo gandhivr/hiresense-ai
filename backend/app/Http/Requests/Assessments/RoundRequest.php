@@ -28,6 +28,7 @@ class RoundRequest extends FormRequest
             'question_count' => ['nullable', 'integer', 'min:1', 'max:200'],
             'shuffle' => ['sometimes', 'boolean'],
             'pass_mark' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'monitored' => ['sometimes', 'boolean'],
             'question_ids' => ['present', 'array', 'max:200'],
             'question_ids.*' => ['integer', 'distinct'],
         ];
@@ -54,6 +55,7 @@ class RoundRequest extends FormRequest
             'question_count' => $data['question_count'] ?? null,
             'shuffle' => (bool) ($data['shuffle'] ?? true),
             'pass_mark' => $data['pass_mark'] ?? null,
+            'monitored' => (bool) ($data['monitored'] ?? false),
         ];
     }
 

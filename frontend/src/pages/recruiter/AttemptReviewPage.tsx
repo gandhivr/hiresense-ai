@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui'
 import { AnswerKey, AttemptStatusChip } from '../../features/assessments/components'
 import { formatMarks, isChoice, QUESTION_TYPE_LABEL } from '../../features/assessments/format'
+import MonitoringReport from '../../features/assessments/MonitoringReport'
 import { useAttemptReview, useMarkAnswer, type AttemptReview, type ReviewedQuestion } from '../../features/assessments/hooks'
 import { ApiError } from '../../lib/api'
 import { formatDateTime, formatDuration } from '../../lib/format'
@@ -43,7 +44,11 @@ export default function AttemptReviewPage() {
         }
       />
 
+      {a.tries && a.tries.length > 1 && <Tries attempt={a} tries={a.tries} />}
+
       <Summary attempt={a} />
+
+      {a.started_at && a.monitoring && <MonitoringReport attempt={a} monitoring={a.monitoring} />}
 
       {a.status === 'submitted' && a.questions ? (
         <section className="space-y-4" aria-label="Answers">
@@ -54,7 +59,7 @@ export default function AttemptReviewPage() {
           </p>
           <ol className="space-y-4">
             {a.questions.map((q) => (
-              <AnswerCard key={q.position} attemptId={a.id} question={q} />
+              <AnswerCard key={`${a.id}-${q.position}`} attemptId={a.id} question={q} />
             ))}
           </ol>
         </section>
@@ -64,6 +69,27 @@ export default function AttemptReviewPage() {
         </EmptyState>
       )}
     </article>
+  )
+}
+
+/** Links between the tries at a round, when the team allowed a retest. */
+function Tries({ attempt: a, tries }: { attempt: AttemptReview; tries: NonNullable<AttemptReview['tries']> }) {
+  return (
+    <nav className="flex flex-wrap items-center gap-2" aria-label="Tries">
+      {tries.map((t) => (
+        <Link
+          key={t.id}
+          to={`/recruiter/assessments/${t.id}`}
+          aria-current={t.id === a.id ? 'page' : undefined}
+          className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ${
+            t.id === a.id ? 'bg-ink-950 text-white ring-ink-950' : 'bg-white text-slate-700 ring-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          Try {t.try_number}
+        </Link>
+      ))}
+      {a.retest_reason && <span className="min-w-0 break-words text-sm text-slate-500">Retest because: {a.retest_reason}</span>}
+    </nav>
   )
 }
 
@@ -113,6 +139,7 @@ function Summary({ attempt: a }: { attempt: AttemptReview }) {
             value={a.submitted_at ? `${formatDateTime(a.submitted_at)}${a.submitted_by === 'time_up' ? ' · time ran out' : ''}` : '—'}
           />
           {took && <Fact label="Time taken" value={took} />}
+          <Fact label="Monitoring" value={a.monitored ? 'On' : 'Off'} />
           <Fact label="Invited by" value={a.invited_by ?? 'A former team member'} />
         </dl>
       </div>

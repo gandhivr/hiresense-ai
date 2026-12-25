@@ -16,6 +16,28 @@ export interface KeyPoint {
   marks: number
 }
 
+export type MonitoringType =
+  | 'left_page'
+  | 'fullscreen_exit'
+  | 'no_fullscreen'
+  | 'paste_blocked'
+  | 'copy_blocked'
+  | 'sudden_text'
+  | 'screenshot_key'
+  | 'second_screen'
+  | 'other_window'
+
+/** Something the candidate's test page noticed. A fact for a person to weigh, never a verdict. */
+export interface MonitoringFact {
+  id: number
+  type: MonitoringType
+  label: string
+  position: number | null
+  seconds: number | null
+  characters: number | null
+  occurred_at: string | null
+}
+
 /** A question in the team's bank, with its answer key. */
 export interface Question {
   id: number
@@ -60,6 +82,7 @@ export interface Round {
   shuffle: boolean
   /** A guide for people reading results, in percent. Nothing acts on it. */
   pass_mark: number | null
+  monitored: boolean
   question_ids: number[] | null
   pool: { questions: number; marks: number; draw: number } | null
   attempts_count?: number
@@ -73,6 +96,7 @@ export interface RoundInput {
   question_count: number | null
   shuffle: boolean
   pass_mark: number | null
+  monitored: boolean
   question_ids: number[]
 }
 
@@ -81,8 +105,11 @@ export interface Attempt {
   id: number
   application_id: number
   status: AttemptStatus
+  /** 2 or more is a retest. */
+  try_number: number
   round: { type: RoundType; type_label: string; title: string; instructions: string | null; minutes: number }
   job: { id: number; title: string; organization: string | null } | null
+  monitored: boolean
   question_count: number | null
   available_until: string | null
   started_at: string | null
@@ -123,6 +150,11 @@ export interface AttemptReview {
   application_id: number
   round_id: number
   status: AttemptStatus
+  /** 2 or more is a retest, with the team's reason. */
+  try_number: number
+  retest_reason: string | null
+  /** Only on the attempt's own page: every try at this round. */
+  tries?: { id: number; try_number: number; status: AttemptStatus }[]
   round: { type: RoundType; type_label: string; title: string; minutes: number; extra_minutes: number; pass_mark: number | null }
   invited_by: string | null
   available_until: string | null
@@ -130,6 +162,9 @@ export interface AttemptReview {
   deadline_at: string | null
   submitted_at: string | null
   submitted_by: 'candidate' | 'time_up' | null
+  monitored: boolean
+  /** Only on the attempt's own page, when it is monitored. */
+  monitoring?: { connected: boolean; events: MonitoringFact[] }
   question_count: number | null
   marks: { awarded: number; available: number; to_mark: number } | null
   candidate: { name: string; email: string } | null
@@ -152,7 +187,7 @@ export interface ReviewedQuestion extends PaperQuestion {
 
 /** The rounds of an applicant's job, and their invitations. */
 export interface ApplicantAssessments {
-  rounds: { id: number; type: RoundType; type_label: string; title: string; duration_minutes: number; questions: number; pass_mark: number | null }[]
+  rounds: { id: number; type: RoundType; type_label: string; title: string; duration_minutes: number; questions: number; pool: number; pass_mark: number | null; monitored: boolean }[]
   attempts: AttemptReview[]
 }
 
@@ -271,7 +306,7 @@ export function useApplicantAssessments(applicationId: number) {
 export function useInvite(applicationId: number) {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: (input: { round_id: number; days: number; extra_minutes: number }) =>
+    mutationFn: (input: { round_id: number; days: number; extra_minutes: number; monitored: boolean; retest_reason?: string }) =>
       post<{ data: AttemptReview }>(`/recruiter/applications/${applicationId}/assessments`, input).then((r) => r.data),
     onSuccess: invalidate,
   })
@@ -338,8 +373,15 @@ export function useStartAssessment(id: number) {
   })
 }
 
-export const saveAnswer = (attemptId: number, position: number, value: AnswerValue) =>
-  put<WithServerTime<{ position: number; saved_at: string | null }>>(`/assessments/${attemptId}/answers/${position}`, value)
+/** `window` says which window is answering; a monitored attempt accepts answers from one only. */
+export const saveAnswer = (attemptId: number, position: number, value: AnswerValue, window?: string) =>
+  put<WithServerTime<{ position: number; saved_at: string | null }>>(`/assessments/${attemptId}/answers/${position}`, { ...value, window })
+
+export const openAssessment = (attemptId: number, window: string) => post<void>(`/assessments/${attemptId}/open`, { window })
+
+/** `keepalive` lets the request finish while the page is closing. */
+export const sendMonitoring = (attemptId: number, window: string, events: object[], keepalive = false) =>
+  api<void>(`/assessments/${attemptId}/events`, { method: 'POST', body: JSON.stringify({ window, events }), keepalive })
 
 export function useSubmitAssessment(id: number) {
   const qc = useQueryClient()

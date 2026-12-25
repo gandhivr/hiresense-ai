@@ -49,7 +49,11 @@ final class TakeAssessment
                 throw ValidationException::withMessages(['attempt' => 'This assessment has no questions yet. The hiring team needs to add them first.']);
             }
 
-            $drawn = ($round->shuffle ? $pool->shuffle() : $pool)->take($round->drawCount($pool->count()))->values();
+            // A retest gets questions they haven't had yet first, as far as the round has them.
+            $seen = $this->questionsSeenBefore($current);
+            [$again, $fresh] = ($round->shuffle ? $pool->shuffle() : $pool)->partition(fn (AssessmentQuestion $q) => in_array($q->id, $seen, true));
+            $drawn = $fresh->concat($again)->take($round->drawCount($pool->count()));
+            $drawn = ($round->shuffle ? $drawn->shuffle() : $drawn->sortBy(fn (AssessmentQuestion $q) => $q->pivot->position))->values();
             $paper = $drawn->map(fn (AssessmentQuestion $q) => $q->toPaperItem($round->shuffle))->all();
             $now = now();
 
@@ -79,7 +83,7 @@ final class TakeAssessment
      *
      * @param  array{selected_options?: list<string>|null, text?: string|null}  $input
      */
-    public function saveAnswer(AssessmentAttempt $attempt, int $position, array $input, User $candidate): AssessmentAnswer
+    public function saveAnswer(AssessmentAttempt $attempt, int $position, array $input, User $candidate, ?string $window = null): AssessmentAnswer
     {
         if ($attempt->isPastDeadline()) {
             $this->finish->handle($attempt, 'time_up', $candidate);
@@ -94,11 +98,13 @@ final class TakeAssessment
 
         // The attempt row is locked, so saves are one at a time and none can slip in after a
         // submit that is running at the same moment.
-        return DB::transaction(function () use ($attempt, $position, $values) {
+        return DB::transaction(function () use ($attempt, $position, $values, $window) {
             $current = AssessmentAttempt::whereKey($attempt->id)->lockForUpdate()->firstOrFail();
             if ($current->status !== AttemptStatus::InProgress) {
                 throw ValidationException::withMessages(['answer' => 'This assessment isn’t open for answers.']);
             }
+
+            MonitorAttempt::checkWindow($current, $window);
 
             $answer = $current->answers()->where('position', $position)->first()
                 ?? FinishAttempt::newAnswer($current, $position);
@@ -123,6 +129,21 @@ final class TakeAssessment
         $timeUp = $attempt->deadline_at !== null && now()->greaterThanOrEqualTo($attempt->deadline_at);
 
         return $this->finish->handle($attempt, $timeUp ? 'time_up' : 'candidate', $candidate);
+    }
+
+    /** @return list<int> bank questions in this candidate's earlier tries at the same round */
+    private function questionsSeenBefore(AssessmentAttempt $attempt): array
+    {
+        if ($attempt->try_number === 1) {
+            return [];
+        }
+
+        return AssessmentAttempt::where('application_id', $attempt->application_id)
+            ->where('assessment_round_id', $attempt->assessment_round_id)
+            ->where('try_number', '<', $attempt->try_number)
+            ->get()
+            ->flatMap(fn (AssessmentAttempt $a) => array_column($a->questions(), 'question_id'))
+            ->unique()->values()->all();
     }
 
     /**

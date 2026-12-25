@@ -3,14 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Assessments\FinishAttempt;
+use App\Actions\Assessments\MonitorAttempt;
 use App\Actions\Assessments\TakeAssessment;
+use App\Enums\MonitoringEvent;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AttemptResource;
 use App\Models\AssessmentAttempt;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
  * Assessments from the candidate's side (Phase 10): invitations, taking one against the
@@ -56,8 +60,9 @@ class AssessmentController extends Controller
             'selected_options' => ['sometimes', 'nullable', 'array', 'max:8'],
             'selected_options.*' => ['string', 'max:5'],
             'text' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'window' => ['sometimes', 'nullable', 'string', 'max:64'],
         ]);
-        $answer = $take->saveAnswer($attempt, $position, $validated, $request->user());
+        $answer = $take->saveAnswer($attempt, $position, $validated, $request->user(), $validated['window'] ?? null);
 
         return response()->json([
             'data' => ['position' => $answer->position, 'saved_at' => $answer->updated_at?->toIso8601String()],
@@ -70,6 +75,33 @@ class AssessmentController extends Controller
         Gate::authorize('take', $attempt);
 
         return $this->detail($take->submit($attempt, $request->user()));
+    }
+
+    /** A monitored test page opened: it becomes the one window that may answer. */
+    public function open(Request $request, AssessmentAttempt $attempt, MonitorAttempt $monitor): Response
+    {
+        Gate::authorize('take', $attempt);
+        $monitor->open($attempt, $request->validate(['window' => ['required', 'string', 'max:64']])['window']);
+
+        return response()->noContent();
+    }
+
+    /** What the monitored page noticed since it last reported. */
+    public function events(Request $request, AssessmentAttempt $attempt, MonitorAttempt $monitor): Response
+    {
+        Gate::authorize('take', $attempt);
+        $validated = $request->validate([
+            'window' => ['required', 'string', 'max:64'],
+            'events' => ['required', 'array', 'max:50'],
+            'events.*.type' => ['required', Rule::enum(MonitoringEvent::class)->only(MonitoringEvent::reportable())],
+            'events.*.ago_ms' => ['required', 'integer', 'min:0', 'max:86400000'],
+            'events.*.position' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'events.*.seconds' => ['nullable', 'integer', 'min:0', 'max:86400'],
+            'events.*.characters' => ['nullable', 'integer', 'min:0', 'max:10000000'],
+        ]);
+        $monitor->record($attempt, $validated['window'], $validated['events']);
+
+        return response()->noContent();
     }
 
     private function detail(AssessmentAttempt $attempt): AttemptResource

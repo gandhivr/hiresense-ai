@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { FullPageMessage } from '../../auth/guards'
+import { useMe } from '../../auth/useAuth'
 import { Icon } from '../../components/icons'
 import { LogoMark } from '../../components/Logo'
 import { formatCountdown, isAnswered, isChoice, QUESTION_TYPE_LABEL, timeTone } from '../../features/assessments/format'
@@ -11,6 +12,8 @@ import {
   type Attempt,
   type PaperQuestion,
 } from '../../features/assessments/hooks'
+import { windowId } from '../../features/assessments/monitoring'
+import { leaveFullScreen, useMonitor } from '../../features/assessments/useMonitor'
 import { useAutosave, type SaveState } from '../../features/assessments/useAutosave'
 import { ApiError } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
@@ -63,7 +66,9 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
   const submit = useSubmitAssessment(attempt.id)
   const submitting = useRef(false)
   const onClosed = useCallback((message: string) => setClosedMessage(message), [])
-  const autosave = useAutosave(attempt.id, onClosed)
+  const monitor = useMonitor(attempt.id, attempt.monitored, reviewing ? undefined : questions[current]?.position)
+  const { flush: flushMonitor } = monitor
+  const autosave = useAutosave(attempt.id, onClosed, attempt.monitored ? windowId(attempt.id) : undefined, monitor.movedElsewhere)
   const now = useServerNow(offset)
   const deadline = attempt.deadline_at ? new Date(attempt.deadline_at).getTime() : now
   const left = deadline - now
@@ -81,13 +86,14 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
       setSubmitError('Some answers haven’t saved yet. Check your connection, then try again.')
       return
     }
+    await flushMonitor()
     submit.mutate(undefined, {
       onError: (e) => {
         submitting.current = false
         setSubmitError(e instanceof ApiError ? (Object.values(e.fieldErrors)[0]?.[0] ?? e.message) : 'Could not submit. Try again.')
       },
     })
-  }, [autosave, submit, offset, deadline])
+  }, [autosave, submit, offset, deadline, flushMonitor])
 
   // Time's up: save what's waiting and submit, once.
   useEffect(() => {
@@ -117,9 +123,14 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
     return <FullPageMessage text={left <= 0 ? 'Time is up. Submitting your answers…' : 'Submitting your answers…'} loading />
   }
 
+  if (monitor.state === 'elsewhere') return <OpenElsewhere />
+  const gated = monitor.state !== 'ready' || monitor.needsFullScreen
+
   return (
-    <div className="app-aurora min-h-screen text-slate-900">
-      <header className="glass sticky top-0 z-40 border-b border-slate-200/60">
+    <>
+    {gated && <Gate monitor={monitor} left={left} tone={tone} />}
+    {attempt.monitored && <Watermark />}
+    <div className={`app-aurora min-h-screen text-slate-900 ${attempt.monitored ? 'print:hidden' : ''} ${gated ? 'blur-lg' : ''}`} inert={gated}>      <header className="glass sticky top-0 z-40 border-b border-slate-200/60">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <LogoMark className="size-8 shrink-0" />
@@ -172,6 +183,8 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
                 total={questions.length}
                 value={answers[question.position]}
                 state={autosave.states[question.position]}
+                onTyped={monitor.typed}
+                monitored={attempt.monitored}
                 onChange={(v) => change(question, v)}
                 onPrevious={current > 0 ? () => go(current - 1) : undefined}
                 onNext={current < questions.length - 1 ? () => go(current + 1) : () => setReviewing(true)}
@@ -189,6 +202,91 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
           answeredCount={answeredCount}
         />
       </main>
+    </div>
+    </>
+  )
+}
+
+/** Covers the questions until a monitored test is connected and in full screen (or goes on without it). */
+function Gate({ monitor, left, tone }: { monitor: ReturnType<typeof useMonitor>; left: number; tone: 'calm' | 'soon' | 'last' }) {
+  const [refused, setRefused] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus(), [monitor.state])
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink-950/60 p-6" role="dialog" aria-modal="true" aria-labelledby="gate-heading">
+      <section className="w-full max-w-md rounded-[28px] bg-white p-8 text-center shadow-2xl">
+        <div className="flex justify-center">
+          <Timer left={left} tone={tone} />
+        </div>
+        <h1 id="gate-heading" ref={heading} tabIndex={-1} className="mt-5 font-display text-3xl text-ink-900 outline-none">
+          {monitor.state === 'opening' ? 'Opening your test…' : monitor.state === 'failed' ? 'Couldn’t connect' : 'Go full screen to continue'}
+        </h1>
+        {monitor.state === 'failed' && (
+          <>
+            <p className="mt-3 text-slate-600">Check your internet connection. The timer keeps running, and saved answers are safe.</p>
+            <button className={`${btn.primary} mt-6`} onClick={() => void monitor.open()}>
+              Try again
+            </button>
+          </>
+        )}
+        {monitor.state === 'ready' && (
+          <>
+            <p className="mt-3 text-slate-600">
+              This test is taken in full screen. Leaving it is recorded for the hiring team, and you can always come back. The timer keeps
+              running.
+            </p>
+            <button className={`${btn.primary} mt-6`} onClick={() => void monitor.enterFullScreen().then((ok) => setRefused(!ok))}>
+              Go full screen
+            </button>
+            {refused && (
+              <p role="alert" className="mt-3 text-sm text-amber-800">
+                This browser didn’t allow full screen.
+              </p>
+            )}
+            <p className="mt-4">
+              <button className={btn.link} onClick={monitor.continueWithout}>
+                Continue without full screen
+              </button>
+              <span className="mt-1 block text-xs text-slate-500">This is recorded too.</span>
+            </p>
+          </>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** The candidate's name, faintly across the page, so a photo or screenshot of the test says whose it was. */
+function Watermark() {
+  const { data: me } = useMe()
+  if (!me) return null
+  return (
+    <div className="pointer-events-none fixed inset-0 z-30 select-none overflow-hidden print:hidden" aria-hidden="true" data-testid="watermark">
+      <div className="absolute -inset-1/4 flex -rotate-[24deg] flex-wrap content-around justify-around gap-x-20 gap-y-24">
+        {Array.from({ length: 60 }, (_, i) => (
+          <span key={i} className="whitespace-nowrap text-sm font-semibold text-ink-900/[0.07]">
+            {me.name} · {me.email}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function OpenElsewhere() {
+  return (
+    <div className="app-aurora grid min-h-screen place-items-center px-6 py-12">
+      <section className="w-full max-w-lg rounded-[28px] border border-slate-200/80 bg-white/95 p-8 text-center shadow-xl">
+        <h1 className="font-display text-3xl text-ink-900">Your test is open in another window</h1>
+        <p className="mt-3 text-slate-600">
+          A monitored test can be answered in one window at a time. Go on in the other one, or bring it back here. Saved answers are safe,
+          and the timer keeps running.
+        </p>
+        <button className={`${btn.primary} mt-6`} onClick={() => window.location.reload()}>
+          Continue here
+        </button>
+      </section>
     </div>
   )
 }
@@ -245,6 +343,8 @@ function QuestionCard({
   total,
   value,
   state,
+  onTyped,
+  monitored,
   onChange,
   onPrevious,
   onNext,
@@ -255,13 +355,15 @@ function QuestionCard({
   total: number
   value: AnswerValue | undefined
   state: SaveState | undefined
+  onTyped: (before: string, after: string) => void
+  monitored: boolean
   onChange: (v: AnswerValue) => void
   onPrevious?: () => void
   onNext: () => void
   isLast: boolean
 }) {
   return (
-    <section className="rounded-[28px] border border-slate-200/80 bg-white/95 p-6 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_20px_50px_-30px_rgb(15_23_42/0.25)] sm:p-8" aria-labelledby="question-heading">
+    <section className={`rounded-[28px] border border-slate-200/80 bg-white/95 p-6 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_20px_50px_-30px_rgb(15_23_42/0.25)] sm:p-8 ${monitored ? 'select-none' : ''}`} aria-labelledby="question-heading">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <p className="font-semibold uppercase tracking-[0.16em] text-brand-600">
           Question {index + 1} of {total}
@@ -279,7 +381,7 @@ function QuestionCard({
         {isChoice(q.type) ? (
           <Choices question={q} chosen={value?.selected_options ?? []} onChange={(selected_options) => onChange({ selected_options })} />
         ) : (
-          <Written question={q} text={value?.text ?? ''} onChange={(text) => onChange({ text })} />
+          <Written question={q} text={value?.text ?? ''} onTyped={onTyped} onChange={(text) => onChange({ text })} />
         )}
       </div>
 
@@ -337,7 +439,17 @@ function Choices({ question: q, chosen, onChange }: { question: PaperQuestion; c
 
 const LIMIT: Record<string, number> = { short_text: 2000, long_text: 10000, code: 20000 }
 
-function Written({ question: q, text, onChange }: { question: PaperQuestion; text: string; onChange: (t: string) => void }) {
+function Written({
+  question: q,
+  text,
+  onTyped,
+  onChange,
+}: {
+  question: PaperQuestion
+  text: string
+  onTyped: (before: string, after: string) => void
+  onChange: (t: string) => void
+}) {
   const escaped = useRef(false)
   const code = q.type === 'code'
   const limit = LIMIT[q.type] ?? 2000
@@ -357,10 +469,14 @@ function Written({ question: q, text, onChange }: { question: PaperQuestion; tex
         autoCorrect={code ? 'off' : undefined}
         aria-describedby={code ? `answer-${q.position}-hint` : undefined}
         onInput={() => (escaped.current = false)}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          onTyped(text, e.target.value)
+          onChange(e.target.value)
+        }}
         onKeyDown={(e) => {
           if (!code) return
-          if (e.key === 'Escape') escaped.current = true
+          // Ctrl+M as in code editors; Esc as well, but in full screen the browser takes that one.
+          if (e.key === 'Escape' || (e.ctrlKey && e.key.toLowerCase() === 'm')) escaped.current = true
           if (e.key === 'Tab' && !e.shiftKey && !escaped.current) {
             e.preventDefault()
             const el = e.currentTarget
@@ -371,7 +487,7 @@ function Written({ question: q, text, onChange }: { question: PaperQuestion; tex
         }}
       />
       <div className="mt-1.5 flex justify-between gap-3 text-xs text-slate-400">
-        <span id={`answer-${q.position}-hint`}>{code ? 'Tab indents. To move on with the keyboard, press Esc, then Tab.' : ''}</span>
+        <span id={`answer-${q.position}-hint`}>{code ? 'Tab indents. To move on with the keyboard, press Ctrl+M, then Tab.' : ''}</span>
         <span>
           {text.length.toLocaleString()} / {limit.toLocaleString()}
         </span>
@@ -489,6 +605,7 @@ function Review({
 }
 
 function Finished({ attempt }: { attempt: Attempt }) {
+  useEffect(leaveFullScreen, [])
   return (
     <div className="app-aurora grid min-h-screen place-items-center px-6 py-12">
       <section className="w-full max-w-lg rounded-[28px] border border-slate-200/80 bg-white/95 p-8 text-center shadow-[0_30px_80px_-40px_rgb(57_37_139/0.45)]">

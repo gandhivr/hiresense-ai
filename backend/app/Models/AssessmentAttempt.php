@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * An applicant's invitation to a round, and then their one attempt at it. The round's title,
+ * An applicant's invitation to a round, and then their attempt at it. If the team allows a
+ * retest, that is another attempt with the next try_number; earlier ones stay. The round's title,
  * type and time are copied when the invitation is sent; the questions, with the answer key,
  * when the candidate starts. Every field is written by code.
  */
@@ -28,8 +29,10 @@ class AssessmentAttempt extends Model
         return [
             'status' => AttemptStatus::class,
             'round_type' => RoundType::class,
+            'try_number' => 'integer',
             'duration_minutes' => 'integer',
             'extra_minutes' => 'integer',
+            'monitored' => 'boolean',
             'paper' => 'array',
             'available_until' => 'datetime',
             'started_at' => 'datetime',
@@ -58,6 +61,12 @@ class AssessmentAttempt extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(AssessmentAnswer::class)->orderBy('position');
+    }
+
+    /** What the page noticed during a monitored attempt, in order. */
+    public function events(): HasMany
+    {
+        return $this->hasMany(AssessmentEvent::class)->orderBy('occurred_at')->orderBy('id');
     }
 
     /** invited, expired, in_progress or submitted. */

@@ -40,7 +40,9 @@ class RecruiterAssessmentController extends Controller
                 'title' => $r->title,
                 'duration_minutes' => $r->duration_minutes,
                 'questions' => $r->drawCount($r->questions_count),
+                'pool' => $r->questions_count,
                 'pass_mark' => $r->pass_mark,
+                'monitored' => $r->monitored,
             ]),
             'attempts' => AttemptReviewResource::collection($attempts),
         ]]);
@@ -53,6 +55,8 @@ class RecruiterAssessmentController extends Controller
             'round_id' => ['required', 'integer'],
             'days' => ['nullable', 'integer', 'min:1', 'max:14'],
             'extra_minutes' => ['nullable', 'integer', 'min:0', 'max:240'],
+            'monitored' => ['sometimes', 'boolean'],
+            'retest_reason' => ['nullable', 'string', 'max:200'], // needed once they have submitted this round
         ]);
         $round = AssessmentRound::whereKey($validated['round_id'])->where('job_posting_id', $application->job_posting_id)->first();
         if ($round === null) {
@@ -65,6 +69,9 @@ class RecruiterAssessmentController extends Controller
             (int) ($validated['days'] ?? 3),
             (int) ($validated['extra_minutes'] ?? 0),
             $request->user(),
+            // An adjustment for one candidate: monitoring can be left out, never added to a round without it.
+            $round->monitored && (bool) ($validated['monitored'] ?? true),
+            $validated['retest_reason'] ?? null,
         );
 
         return (new AttemptReviewResource($attempt->load('inviter:id,name')))->response()->setStatusCode(201);
@@ -78,7 +85,9 @@ class RecruiterAssessmentController extends Controller
         return new AttemptReviewResource($attempt->fresh()->load([
             'application.candidate:id,name,email',
             'application.jobPosting:id,title,organization_id',
+            'application.attempts' => fn ($q) => $q->where('assessment_round_id', $attempt->assessment_round_id),
             'answers.marker:id,name',
+            'events',
             'inviter:id,name',
             'round:id,pass_mark',
         ]));

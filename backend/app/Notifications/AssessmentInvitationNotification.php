@@ -35,7 +35,9 @@ class AssessmentInvitationNotification extends Notification implements ShouldQue
         return (new MailMessage)
             ->subject("Assessment for {$where}: {$attempt->round_title}")
             ->greeting('Hello '.ResetPasswordNotification::firstName($notifiable).',')
-            ->line("The hiring team for {$where} has invited you to an assessment: {$attempt->round_title}.")
+            ->line($attempt->try_number > 1
+                ? "The hiring team for {$where} has invited you to take an assessment again: {$attempt->round_title}. It starts from the beginning, and they keep your earlier answers too."
+                : "The hiring team for {$where} has invited you to an assessment: {$attempt->round_title}.")
             ->line("It has {$questions} and takes {$minutes} minutes once you start. Start it any time before "
                 .$attempt->available_until?->format('j F Y, H:i T').'.')
             ->action('Open the assessment', rtrim((string) config('hiresense.frontend_url'), '/')."/candidate/assessments/{$attempt->id}")

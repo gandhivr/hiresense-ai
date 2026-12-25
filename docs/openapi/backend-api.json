@@ -2487,6 +2487,13 @@
                                             "null"
                                         ],
                                         "maxLength": 20000
+                                    },
+                                    "window": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 64
                                     }
                                 }
                             }
@@ -2538,6 +2545,214 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/assessments/{attempt}/open": {
+            "post": {
+                "operationId": "assessment.open",
+                "summary": "A monitored test page opened: it becomes the one window that may answer",
+                "tags": [
+                    "Assessment"
+                ],
+                "parameters": [
+                    {
+                        "name": "attempt",
+                        "in": "path",
+                        "required": true,
+                        "description": "The attempt ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "window": {
+                                        "type": "string",
+                                        "maxLength": 64
+                                    }
+                                },
+                                "required": [
+                                    "window"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/assessments/{attempt}/events": {
+            "post": {
+                "operationId": "assessment.events",
+                "summary": "What the monitored page noticed since it last reported",
+                "tags": [
+                    "Assessment"
+                ],
+                "parameters": [
+                    {
+                        "name": "attempt",
+                        "in": "path",
+                        "required": true,
+                        "description": "The attempt ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "window": {
+                                        "type": "string",
+                                        "maxLength": 64
+                                    },
+                                    "events": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "What the test page can notice during a monitored assessment. Facts, not verdicts.\n",
+                                                    "enum": [
+                                                        "left_page",
+                                                        "fullscreen_exit",
+                                                        "no_fullscreen",
+                                                        "paste_blocked",
+                                                        "copy_blocked",
+                                                        "sudden_text",
+                                                        "screenshot_key",
+                                                        "second_screen"
+                                                    ]
+                                                },
+                                                "ago_ms": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 86400000
+                                                },
+                                                "position": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 1000
+                                                },
+                                                "seconds": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 86400
+                                                },
+                                                "characters": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 10000000
+                                                }
+                                            },
+                                            "required": [
+                                                "type",
+                                                "ago_ms"
+                                            ]
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 50
+                                    }
+                                },
+                                "required": [
+                                    "window",
+                                    "events"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
                     },
                     "429": {
                         "description": "Too many requests",
@@ -6184,11 +6399,17 @@
                                                             "questions": {
                                                                 "type": "integer"
                                                             },
+                                                            "pool": {
+                                                                "type": "string"
+                                                            },
                                                             "pass_mark": {
                                                                 "type": [
                                                                     "integer",
                                                                     "null"
                                                                 ]
+                                                            },
+                                                            "monitored": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
@@ -6198,7 +6419,9 @@
                                                             "title",
                                                             "duration_minutes",
                                                             "questions",
-                                                            "pass_mark"
+                                                            "pool",
+                                                            "pass_mark",
+                                                            "monitored"
                                                         ]
                                                     }
                                                 },
@@ -6293,6 +6516,16 @@
                                         ],
                                         "minimum": 0,
                                         "maximum": 240
+                                    },
+                                    "monitored": {
+                                        "type": "boolean"
+                                    },
+                                    "retest_reason": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 200
                                     }
                                 },
                                 "required": [
@@ -9270,6 +9503,9 @@
                             "null"
                         ]
                     },
+                    "monitored": {
+                        "type": "boolean"
+                    },
                     "question_ids": {
                         "type": [
                             "array",
@@ -9316,6 +9552,7 @@
                     "question_count",
                     "shuffle",
                     "pass_mark",
+                    "monitored",
                     "question_ids",
                     "pool"
                 ],
@@ -9332,6 +9569,10 @@
                     },
                     "status": {
                         "type": "string"
+                    },
+                    "try_number": {
+                        "type": "integer",
+                        "description": "2 or more is a retest. Why the team allowed it stays with the team."
                     },
                     "round": {
                         "type": "object",
@@ -9397,6 +9638,10 @@
                             "title",
                             "organization"
                         ]
+                    },
+                    "monitored": {
+                        "type": "boolean",
+                        "description": "Whether the page watches for leaving, pasting and so on; the rules say so before Start."
                     },
                     "question_count": {
                         "type": [
@@ -9473,8 +9718,10 @@
                     "id",
                     "application_id",
                     "status",
+                    "try_number",
                     "round",
                     "job",
+                    "monitored",
                     "question_count",
                     "available_until",
                     "started_at",
@@ -9498,6 +9745,44 @@
                     },
                     "status": {
                         "type": "string"
+                    },
+                    "try_number": {
+                        "type": "integer"
+                    },
+                    "retest_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tries": {
+                        "type": "array",
+                        "description": "In the detail view: every try at this round, this one included.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "try_number": {
+                                    "type": "integer"
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "expired",
+                                        "invited",
+                                        "in_progress",
+                                        "submitted"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "try_number",
+                                "status"
+                            ]
+                        }
                     },
                     "round": {
                         "type": "object",
@@ -9579,6 +9864,9 @@
                             "null"
                         ]
                     },
+                    "monitored": {
+                        "type": "boolean"
+                    },
                     "question_count": {
                         "type": [
                             "integer",
@@ -9646,6 +9934,91 @@
                             "title"
                         ]
                     },
+                    "monitoring": {
+                        "type": "object",
+                        "description": "Facts from the candidate's browser, for a person to weigh. Never a verdict.",
+                        "properties": {
+                            "connected": {
+                                "type": "boolean"
+                            },
+                            "events": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "enum": [
+                                                "left_page",
+                                                "fullscreen_exit",
+                                                "no_fullscreen",
+                                                "paste_blocked",
+                                                "copy_blocked",
+                                                "sudden_text",
+                                                "screenshot_key",
+                                                "second_screen",
+                                                "other_window"
+                                            ]
+                                        },
+                                        "label": {
+                                            "type": "string",
+                                            "enum": [
+                                                "Left the test page",
+                                                "Left full screen",
+                                                "Continued without full screen",
+                                                "Tried to paste text (blocked)",
+                                                "Tried to copy from the test (blocked)",
+                                                "Text appeared all at once",
+                                                "Pressed the Print Screen key",
+                                                "More than one screen connected",
+                                                "Opened the test in another window or device"
+                                            ]
+                                        },
+                                        "position": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "seconds": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "characters": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "occurred_at": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "type",
+                                        "label",
+                                        "position",
+                                        "seconds",
+                                        "characters",
+                                        "occurred_at"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "connected",
+                            "events"
+                        ]
+                    },
                     "questions": {
                         "type": "array",
                         "items": {}
@@ -9656,6 +10029,8 @@
                     "application_id",
                     "round_id",
                     "status",
+                    "try_number",
+                    "retest_reason",
                     "round",
                     "invited_by",
                     "available_until",
@@ -9663,6 +10038,7 @@
                     "deadline_at",
                     "submitted_at",
                     "submitted_by",
+                    "monitored",
                     "question_count",
                     "marks",
                     "candidate",
@@ -10656,6 +11032,9 @@
                         ],
                         "minimum": 1,
                         "maximum": 100
+                    },
+                    "monitored": {
+                        "type": "boolean"
                     },
                     "question_ids": {
                         "type": "array",

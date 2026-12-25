@@ -62,6 +62,11 @@ export default function PrivacyPage() {
               <strong>Hiring teams:</strong> your organization, the jobs you post, and the notes and stages you set on applications.
             </li>
             <li>
+              <strong>Assessments:</strong> your answers and their marks. If a hiring team monitors a test, you’re told before you
+              start, and the page also records facts such as leaving it, blocked pasting or the Print Screen key. It never uses your
+              camera or microphone, and never keeps what you tried to paste.
+            </li>
+            <li>
               <strong>An activity log:</strong> what was done and when, with the IP address and browser, never the content
               (no resume text, notes or file names). It helps spot misuse and is deleted after {retention}.
             </li>

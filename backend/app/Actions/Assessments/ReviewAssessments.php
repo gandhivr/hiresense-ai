@@ -11,6 +11,7 @@ use App\Models\AssessmentRound;
 use App\Models\User;
 use App\Notifications\AssessmentInvitationNotification;
 use App\Services\Audit\Audit;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -21,8 +22,19 @@ use Illuminate\Validation\ValidationException;
  */
 final class ReviewAssessments
 {
-    public function invite(Application $application, AssessmentRound $round, int $days, int $extraMinutes, User $actor): AssessmentAttempt
-    {
+    /**
+     * Invites the applicant to a round. After they have submitted it, inviting them again is a
+     * retest: a new try beside the earlier one, which needs the team's reason.
+     */
+    public function invite(
+        Application $application,
+        AssessmentRound $round,
+        int $days,
+        int $extraMinutes,
+        User $actor,
+        bool $monitored = false,
+        ?string $retestReason = null,
+    ): AssessmentAttempt {
         if ($round->job_posting_id !== $application->job_posting_id) {
             throw ValidationException::withMessages(['round_id' => 'That round belongs to another job.']);
         }
@@ -37,25 +49,43 @@ final class ReviewAssessments
             throw ValidationException::withMessages(['round_id' => 'Add questions to this round before inviting anyone.']);
         }
 
-        $attempt = $application->attempts()->where('assessment_round_id', $round->id)->first();
-        if ($attempt && ! $attempt->isExpired()) {
-            throw ValidationException::withMessages(['round_id' => 'This applicant already has an invitation to this round.']);
-        }
+        // The application is locked, so two people inviting at once can't both add a try.
+        $attempt = DB::transaction(function () use ($application, $round, $days, $extraMinutes, $actor, $monitored, $retestReason) {
+            Application::whereKey($application->id)->lockForUpdate()->firstOrFail();
+            $latest = $application->attempts()->where('assessment_round_id', $round->id)->reorder('try_number', 'desc')->first();
 
-        // A new invitation, or a fresh one in place of an expired invitation that was never started.
-        $attempt ??= new AssessmentAttempt;
-        $attempt->forceFill([
-            'application_id' => $application->id,
-            'assessment_round_id' => $round->id,
-            'invited_by' => $actor->id,
-            'status' => AttemptStatus::Invited,
-            'round_type' => $round->type,
-            'round_title' => $round->title,
-            'instructions' => $round->instructions,
-            'duration_minutes' => $round->duration_minutes,
-            'extra_minutes' => $extraMinutes,
-            'available_until' => now()->addDays($days),
-        ])->save();
+            $attempt = $latest;
+            if ($latest === null) {
+                $attempt = (new AssessmentAttempt)->forceFill(['try_number' => 1]);
+            } elseif ($latest->status === AttemptStatus::Submitted) {
+                if (trim((string) $retestReason) === '') {
+                    throw ValidationException::withMessages(['retest_reason' => 'Say why this applicant gets a retest.']);
+                }
+                $attempt = (new AssessmentAttempt)->forceFill([
+                    'try_number' => $latest->try_number + 1,
+                    'retest_reason' => trim((string) $retestReason),
+                ]);
+            } elseif (! $latest->isExpired()) {
+                throw ValidationException::withMessages(['round_id' => 'This applicant already has an invitation to this round.']);
+            }
+
+            // An expired invitation that was never started is sent again as the same try.
+            $attempt->forceFill([
+                'application_id' => $application->id,
+                'assessment_round_id' => $round->id,
+                'invited_by' => $actor->id,
+                'status' => AttemptStatus::Invited,
+                'round_type' => $round->type,
+                'round_title' => $round->title,
+                'instructions' => $round->instructions,
+                'duration_minutes' => $round->duration_minutes,
+                'extra_minutes' => $extraMinutes,
+                'monitored' => $monitored,
+                'available_until' => now()->addDays($days),
+            ])->save();
+
+            return $attempt;
+        });
 
         $application->candidate?->notify(new AssessmentInvitationNotification($attempt, $round->drawCount($poolSize)));
         Audit::record(AuditAction::AssessmentInvited, $attempt, [
@@ -63,6 +93,8 @@ final class ReviewAssessments
             'round_type' => $round->type->value,
             'days' => $days,
             'extra_minutes' => $extraMinutes,
+            'monitored' => $monitored,
+            'try' => $attempt->try_number,
         ], $actor);
 
         return $attempt;

@@ -120,6 +120,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::get('assessments/{attempt}', [AssessmentController::class, 'show'])->whereNumber('attempt');
             Route::post('assessments/{attempt}/start', [AssessmentController::class, 'start'])->whereNumber('attempt')->middleware('throttle:writes');
             Route::put('assessments/{attempt}/answers/{position}', [AssessmentController::class, 'saveAnswer'])->whereNumber(['attempt', 'position'])->middleware('throttle:answers');
+            Route::post('assessments/{attempt}/open', [AssessmentController::class, 'open'])->whereNumber('attempt')->middleware('throttle:monitoring');
+            Route::post('assessments/{attempt}/events', [AssessmentController::class, 'events'])->whereNumber('attempt')->middleware('throttle:monitoring');
             Route::post('assessments/{attempt}/submit', [AssessmentController::class, 'submit'])->whereNumber('attempt')->middleware('throttle:writes');
         });
 

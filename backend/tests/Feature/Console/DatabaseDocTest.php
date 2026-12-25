@@ -24,8 +24,8 @@ class DatabaseDocTest extends TestCase
         $this->assertStringContainsString("```mermaid\nerDiagram", $md);
         $this->assertStringContainsString('job_postings ||--o{ applications : "job_posting_id"', $md);
         $this->assertStringContainsString('### `audit_logs`', $md);
-        // 19 through phase 9, and 5 for assessments (phase 10).
-        $this->assertSame(24, substr_count($md, "\n### `"));
+        // 19 through phase 9, and 6 for assessments (phase 10).
+        $this->assertSame(25, substr_count($md, "\n### `"));
         $this->assertStringContainsString('assessment_rounds ||--o{ assessment_attempts : "assessment_round_id"', $md);
         // Laravel's own tables are left out.
         $this->assertStringNotContainsString('### `sessions`', $md);
