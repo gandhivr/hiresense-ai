@@ -22,8 +22,11 @@ final class StartAiGeneration
 {
     public function __construct(private AiFeatures $features) {}
 
-    /** @param array<string, int> $link the analysis, resume or application it is about */
-    public function handle(User $user, AiGenerationKind $kind, array $link, ?string $jobTitle): AiGeneration
+    /**
+     * @param  array<string, int>  $link  the analysis, resume, application or assessment it is about
+     * @param  array<string, mixed>|null  $content  what the job starts from, for writing done in steps
+     */
+    public function handle(User $user, AiGenerationKind $kind, array $link, ?string $jobTitle, ?array $content = null): AiGeneration
     {
         $status = $this->features->status(fresh: true);
         if (! $status['enabled']) {
@@ -49,6 +52,7 @@ final class StartAiGeneration
             'user_id' => $user->id,
             'status' => AnalysisStatus::Queued,
             'job_title' => $jobTitle ? Str::limit($jobTitle, 160, '') : null,
+            'content' => $content,
             'correlation_id' => (string) Str::uuid(),
         ])->save();
         RunAiGeneration::dispatch($generation->id);

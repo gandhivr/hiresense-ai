@@ -14,7 +14,7 @@ export interface AiStatus {
   runs_locally: boolean
 }
 
-export type AiKind = 'interview_questions' | 'resume_suggestions' | 'recruiter_summary'
+export type AiKind = 'interview_questions' | 'resume_suggestions' | 'recruiter_summary' | 'answer_marks' | 'assessment_summary'
 export type QuestionCategory = 'technical' | 'behavioural' | 'scenario'
 
 export interface InterviewQuestion {
@@ -44,6 +44,38 @@ export interface Summary {
   to_check: string[]
 }
 
+/** One key point of the marking guide, compared with an answer. The marks come from the verdict, worked out by code. */
+export interface SuggestedPoint {
+  text: string
+  max: number
+  marks: number
+  /** unclear: the model couldn't back up what it said, so a person should decide. */
+  verdict: 'covered' | 'partly' | 'not_covered' | 'unclear'
+  /** Part of the candidate's own answer. */
+  quote: string | null
+  note: string
+}
+
+/** A suggested mark for one answer, or why there is none. It changes nothing by itself. */
+export interface MarkSuggestion {
+  position: number
+  error?: string
+  points?: SuggestedPoint[]
+  marks?: number
+  /** Parts of the answer that looked like instructions to an AI, so the model didn't see them. */
+  hidden_parts?: number
+}
+
+export interface AssessmentNotes {
+  overview: string
+  went_well: { position: number; point: string }[]
+  /** Every question without full marks. Written by code from the marks, not by the model. */
+  missed: { position: number; point: string }[]
+  to_ask: string[]
+  /** The total the notes describe; if marks change later, they are out of date. */
+  marks_awarded: number | null
+}
+
 /** One piece of AI-written text, stored with the model and prompt version that wrote it. */
 export interface AiGeneration {
   id: number
@@ -52,6 +84,7 @@ export interface AiGeneration {
   job_title: string | null
   analysis_id: number | null
   application_id: number | null
+  assessment_id: number | null
   model: { provider: string | null; name: string | null; prompt_version: string | null; runs_locally: boolean } | null
   error_message: string | null
   created_at: string | null
@@ -61,6 +94,9 @@ export interface AiGeneration {
   questions?: InterviewQuestion[]
   suggestions?: Suggestion[]
   summary?: Summary
+  /** Grows while it runs: one item per answer. */
+  mark_suggestions?: { total: number; items: MarkSuggestion[] }
+  assessment_summary?: AssessmentNotes
   /** Items the model wrote that failed the fact checks, so they were left out. */
   dropped?: number
 }
@@ -79,7 +115,7 @@ export function aiErrorMessage(error: unknown): string | null {
   if (!error) return null
   if (error instanceof ApiError) {
     if (error.status === 429) return error.message
-    return error.messagesFor('ai')[0] ?? error.messagesFor('analysis')[0] ?? error.messagesFor('application')[0] ?? error.message
+    return ['ai', 'analysis', 'application', 'assessment'].map((f) => error.messagesFor(f)[0]).find(Boolean) ?? error.message
   }
   return 'Something went wrong. Please try again.'
 }
@@ -128,21 +164,36 @@ export function useInterviewSets(page = 1) {
   })
 }
 
+type NewWriting =
+  | { kind: 'interview_questions' | 'resume_suggestions'; analysisId: number }
+  | { kind: 'recruiter_summary'; applicationId: number }
+  | { kind: 'answer_marks' | 'assessment_summary'; attemptId: number }
+
+function writingPath(input: NewWriting): string {
+  switch (input.kind) {
+    case 'interview_questions':
+      return `/analyses/${input.analysisId}/interview-questions`
+    case 'resume_suggestions':
+      return `/analyses/${input.analysisId}/suggestions`
+    case 'recruiter_summary':
+      return `/recruiter/applications/${input.applicationId}/summary`
+    case 'answer_marks':
+      return `/recruiter/assessments/${input.attemptId}/suggest-marks`
+    case 'assessment_summary':
+      return `/recruiter/assessments/${input.attemptId}/summary`
+  }
+}
+
 /** Start writing something; the reply is the new (or already running) request. */
 export function useCreateGeneration() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: { kind: 'interview_questions' | 'resume_suggestions'; analysisId: number } | { kind: 'recruiter_summary'; applicationId: number }) => {
-      const path =
-        input.kind === 'recruiter_summary'
-          ? `/recruiter/applications/${input.applicationId}/summary`
-          : `/analyses/${input.analysisId}/${input.kind === 'interview_questions' ? 'interview-questions' : 'suggestions'}`
-      return post<{ data: AiGeneration }>(path).then((r) => r.data)
-    },
+    mutationFn: (input: NewWriting) => post<{ data: AiGeneration }>(writingPath(input)).then((r) => r.data),
     onSuccess: (generation) => {
       qc.setQueryData([...KEY, 'generation', generation.id], generation)
       qc.invalidateQueries({ queryKey: KEY })
       qc.invalidateQueries({ queryKey: ['applications'] })
+      qc.invalidateQueries({ queryKey: ['assessments'] })
     },
   })
 }

@@ -19,8 +19,8 @@ class FakeProvider:
         self.answers = list(answers)
         self.calls: list[dict] = []
 
-    def complete_json(self, *, system, user, schema, max_output_tokens):
-        self.calls.append({"system": system, "user": user, "schema": schema})
+    def complete_json(self, *, system, user, schema, max_output_tokens, steady=False):
+        self.calls.append({"system": system, "user": user, "schema": schema, "steady": steady})
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer

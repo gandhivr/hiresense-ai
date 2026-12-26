@@ -7,12 +7,17 @@ from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Request, U
 from fastapi.responses import JSONResponse
 
 from app.config import Settings, get_settings
+from app.llm import assessments as llm_assessments
 from app.llm import tasks as llm_tasks
 from app.llm.providers import LLMError, LLMProvider, get_provider
 from app.llm.schemas import (
+    AssessmentSummaryRequest,
+    AssessmentSummaryResponse,
     InterviewQuestionsRequest,
     InterviewQuestionsResponse,
     LLMStatus,
+    MarkAnswerRequest,
+    MarkAnswerResponse,
     RecruiterSummaryRequest,
     RecruiterSummaryResponse,
     ResumeSuggestionsRequest,
@@ -50,7 +55,7 @@ if not logger.handlers:  # INFO lines (model call sizes and timings) next to uvi
 
 app = FastAPI(
     title="HireSense AI service",
-    version="0.6.0",
+    version="0.7.0",
     description="Internal service for Laravel: reads resumes and job descriptions and explains how well they match.",
 )
 
@@ -221,6 +226,16 @@ def llm_resume_suggestions(body: ResumeSuggestionsRequest, provider: Provider) -
 @internal.post("/llm/recruiter-summary", response_model=RecruiterSummaryResponse)
 def llm_recruiter_summary(body: RecruiterSummaryRequest, provider: Provider) -> RecruiterSummaryResponse:
     return _llm(provider, lambda p: llm_tasks.recruiter_summary(body, p, get_taxonomy()))
+
+
+@internal.post("/llm/mark-answer", response_model=MarkAnswerResponse)
+def llm_mark_answer(body: MarkAnswerRequest, provider: Provider) -> MarkAnswerResponse:
+    return _llm(provider, lambda p: llm_assessments.mark_answer(body, p))
+
+
+@internal.post("/llm/assessment-summary", response_model=AssessmentSummaryResponse)
+def llm_assessment_summary(body: AssessmentSummaryRequest, provider: Provider) -> AssessmentSummaryResponse:
+    return _llm(provider, lambda p: llm_assessments.assessment_summary(body, p))
 
 
 app.include_router(internal)

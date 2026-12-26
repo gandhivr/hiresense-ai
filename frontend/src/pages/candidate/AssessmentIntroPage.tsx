@@ -93,6 +93,10 @@ export default function AssessmentIntroPage() {
             </Rule>
             <Rule icon="check">Answers save as you go. You can move between questions and change them until you submit.</Rule>
             <Rule icon="lock">When time runs out, the answers you’ve saved are submitted for you.</Rule>
+            <Rule icon="info">
+              A person on the hiring team marks your written answers. An AI model may suggest marks to them, but it never decides, and it isn’t
+              given your name.
+            </Rule>
             <Rule icon="userCheck">Work on your own, without other people, AI tools or answers from the web. The hiring team wants to see how you think.</Rule>
             {a.monitored && (
               <>

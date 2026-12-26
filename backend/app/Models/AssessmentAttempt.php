@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\AiGenerationKind;
 use App\Enums\AttemptStatus;
 use App\Enums\RoundType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * An applicant's invitation to a round, and then their attempt at it. If the team allows a
@@ -67,6 +69,23 @@ class AssessmentAttempt extends Model
     public function events(): HasMany
     {
         return $this->hasMany(AssessmentEvent::class)->orderBy('occurred_at')->orderBy('id');
+    }
+
+    /** The latest AI-suggested marks, for the hiring team. They change nothing by themselves. */
+    public function markSuggestions(): HasOne
+    {
+        return $this->latestWriting(AiGenerationKind::AnswerMarks);
+    }
+
+    /** The latest AI-written notes on how the test went, for the hiring team. */
+    public function aiSummary(): HasOne
+    {
+        return $this->latestWriting(AiGenerationKind::AssessmentSummary);
+    }
+
+    private function latestWriting(AiGenerationKind $kind): HasOne
+    {
+        return $this->hasOne(AiGeneration::class)->ofMany(['id' => 'max'], fn ($q) => $q->where('kind', $kind->value));
     }
 
     /** invited, expired, in_progress or submitted. */

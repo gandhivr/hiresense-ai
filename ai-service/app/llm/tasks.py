@@ -1,4 +1,4 @@
-"""The three language-model tasks, with their prompts and the checks their answers must pass.
+"""The first three language-model tasks (the two for assessments are in assessments.py), with their prompts and the checks their answers must pass.
 
 Grounding: facts are passed in with ids (L1 for a resume line, Q1 for a quote, R1 for a
 responsibility). The JSON schema only allows those ids, so the model can point at evidence but
@@ -41,6 +41,9 @@ PROMPT_VERSIONS = {
     "interview_questions": "iq-1",
     "resume_suggestions": "rs-2",
     "recruiter_summary": "sum-3",
+    # These two live in assessments.py.
+    "answer_marks": "mark-1",
+    "assessment_summary": "notes-1",
 }
 
 SYSTEM = """You write short, practical text for HireSense, a careers platform.
@@ -125,12 +128,17 @@ def _meta(provider: LLMProvider, kind: str, dropped: int = 0) -> LLMMeta:
     )
 
 
-def _run(provider: LLMProvider, *, user: str, schema: dict, max_output_tokens: int, check: Callable[[dict], T]) -> T:
+def _run(
+    provider: LLMProvider, *, user: str, schema: dict, max_output_tokens: int, check: Callable[[dict], T],
+    system: str = SYSTEM, steady: bool = False,
+) -> T:
     """Ask, parse, check; on an unusable answer ask once more, saying what was wrong."""
     note = ""
     for _ in range(2):
         try:
-            text = provider.complete_json(system=SYSTEM, user=user + note, schema=schema, max_output_tokens=max_output_tokens)
+            text = provider.complete_json(
+                system=system, user=user + note, schema=schema, max_output_tokens=max_output_tokens, steady=steady,
+            )
             data = json.loads(text)
             if not isinstance(data, dict):
                 raise ValueError("the answer was not a JSON object")

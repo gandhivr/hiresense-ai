@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\V1\AiGenerationController;
 use App\Http\Controllers\Api\V1\AnalysisController;
 use App\Http\Controllers\Api\V1\ApplicationController;
+use App\Http\Controllers\Api\V1\AssessmentAiController;
 use App\Http\Controllers\Api\V1\AssessmentController;
 use App\Http\Controllers\Api\V1\AssessmentRoundController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -152,7 +153,11 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('applications/{application}/notes', [RecruiterApplicationController::class, 'storeNote'])->whereNumber('application')->middleware('throttle:writes');
             Route::post('recruiter/applications/{application}/summary', [AiGenerationController::class, 'storeSummary'])->whereNumber('application')->middleware('throttle:ai');
 
-            // Assessments (Phase 10): the question bank, a job's rounds, invitations and marking.
+            // AI help with a submitted assessment (Phase 10c): suggested marks, and notes on how it went.
+        Route::post('recruiter/assessments/{attempt}/suggest-marks', [AssessmentAiController::class, 'suggestMarks'])->whereNumber('attempt')->middleware('throttle:ai');
+        Route::post('recruiter/assessments/{attempt}/summary', [AssessmentAiController::class, 'summary'])->whereNumber('attempt')->middleware('throttle:ai');
+
+        // Assessments (Phase 10): the question bank, a job's rounds, invitations and marking.
             Route::get('recruiter/questions', [QuestionBankController::class, 'index']);
             Route::get('recruiter/jobs/{job}/rounds', [AssessmentRoundController::class, 'index'])->whereNumber('job');
             Route::get('recruiter/applications/{application}/assessments', [RecruiterAssessmentController::class, 'forApplication'])->whereNumber('application');

@@ -42,7 +42,9 @@ class LLMProvider(Protocol):
     name: str
     model: str
 
-    def complete_json(self, *, system: str, user: str, schema: dict, max_output_tokens: int) -> str: ...
+    def complete_json(self, *, system: str, user: str, schema: dict, max_output_tokens: int, steady: bool = False) -> str:
+        """`steady` asks for no randomness, so the same request gets the same answer as far as the model allows."""
+        ...
 
     def status(self) -> ProviderStatus: ...
 
@@ -59,7 +61,7 @@ class OllamaProvider:
         self.keep_alive = keep_alive
         self.num_ctx = num_ctx
 
-    def complete_json(self, *, system: str, user: str, schema: dict, max_output_tokens: int) -> str:
+    def complete_json(self, *, system: str, user: str, schema: dict, max_output_tokens: int, steady: bool = False) -> str:
         # Ollama silently cuts a prompt that doesn't fit its context window, which could drop the
         # instructions or the facts. Refuse instead. About 3 characters a token over-estimates for English.
         estimate = (len(system) + len(user)) // 3 + max_output_tokens
@@ -78,7 +80,7 @@ class OllamaProvider:
                     "stream": False,
                     "format": schema,  # Ollama constrains the output to this JSON schema
                     "keep_alive": self.keep_alive,
-                    "options": {"temperature": 0.3, "num_ctx": self.num_ctx, "num_predict": max_output_tokens},
+                    "options": {"temperature": 0 if steady else 0.3, "num_ctx": self.num_ctx, "num_predict": max_output_tokens},
                     "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                 },
                 timeout=httpx.Timeout(self.timeout, connect=3.0),
@@ -142,7 +144,8 @@ class AnthropicProvider:
         self.effort = effort
         self._status: tuple[float, ProviderStatus] | None = None
 
-    def complete_json(self, *, system: str, user: str, schema: dict, max_output_tokens: int) -> str:
+    def complete_json(self, *, system: str, user: str, schema: dict, max_output_tokens: int, steady: bool = False) -> str:
+        # `steady` has nothing to set here: current Claude models don't take a temperature.
         a = self._anthropic
         output_config: dict = {"format": {"type": "json_schema", "schema": schema}}
         if self.effort:

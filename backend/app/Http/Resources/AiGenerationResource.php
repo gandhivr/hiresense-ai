@@ -25,6 +25,7 @@ class AiGenerationResource extends JsonResource
             'job_title' => $this->job_title,
             'analysis_id' => $this->analysis_run_id,
             'application_id' => $this->application_id,
+            'assessment_id' => $this->assessment_attempt_id,
             // Who wrote it, shown next to the text: AI-written content is always labelled.
             'model' => $done ? [
                 'provider' => $this->provider,
@@ -63,8 +64,20 @@ class AiGenerationResource extends JsonResource
                     'to_check' => $content['to_check'] ?? [],
                 ],
             ),
+            // While it runs too: suggestions arrive one answer at a time.
+            'mark_suggestions' => $this->when($this->kind === AiGenerationKind::AnswerMarks, fn () => [
+                'total' => count($content['positions'] ?? []),
+                'items' => $content['items'] ?? [],
+            ]),
+            'assessment_summary' => $this->when($done && $this->kind === AiGenerationKind::AssessmentSummary, fn () => [
+                'overview' => $content['overview'] ?? '',
+                'went_well' => $content['went_well'] ?? [],
+                'missed' => $content['missed'] ?? [],
+                'to_ask' => $content['to_ask'] ?? [],
+                'marks_awarded' => $content['marks_awarded'] ?? null,
+            ]),
             // Items the model wrote that failed the fact checks and were left out.
-            'dropped' => $this->when($done && $this->kind !== AiGenerationKind::InterviewQuestions, fn () => (int) ($content['dropped'] ?? 0)),
+            'dropped' => $this->when($done && ! in_array($this->kind, [AiGenerationKind::InterviewQuestions, AiGenerationKind::AnswerMarks], true), fn () => (int) ($content['dropped'] ?? 0)),
         ];
     }
 }

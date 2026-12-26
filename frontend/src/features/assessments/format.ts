@@ -48,6 +48,9 @@ export const STATUS_TONE: Record<AttemptStatus, string> = {
 /** 1 → "1", 1.5 → "1.5", 2.25 → "2.25". */
 export const formatMarks = (n: number) => String(Math.round(n * 100) / 100)
 
+/** Whether two marks are the same. An answer that isn't marked yet matches nothing. */
+export const sameMarks = (a: number | null, b: number | null) => a !== null && b !== null && Math.abs(a - b) < 0.001
+
 /** "3 of 8 marks (38%)". */
 export function marksSummary(awarded: number, available: number): string {
   const percent = available > 0 ? Math.round((awarded / available) * 100) : 0

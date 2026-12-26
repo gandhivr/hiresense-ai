@@ -123,3 +123,73 @@ class RecruiterSummaryResponse(_Model):
     strengths: list[SummaryStrength]
     gaps: list[SummaryGap]
     to_check: list[str]  # what the evidence can't settle; worth asking in an interview
+
+
+# ------------------------------------------------------------------- suggested marks for one answer
+
+
+class MarkingPoint(_Model):
+    text: str = Field(min_length=1, max_length=300)
+    marks: float = Field(gt=0, le=100)
+
+
+class MarkAnswerRequest(_Model):
+    question: str = Field(min_length=1, max_length=5000)
+    type: Literal["short_text", "long_text", "code"]
+    code_language: str | None = Field(default=None, max_length=40)
+    key_points: list[MarkingPoint] = Field(min_length=1, max_length=10)
+    answer: str = Field(max_length=20000)
+
+
+class MarkedPoint(_Model):
+    text: str
+    max: float
+    marks: float  # worked out by code from the verdict, in halves
+    # unclear: the model said it is covered but showed nothing for it, or contradicted itself
+    verdict: Literal["covered", "partly", "not_covered", "unclear"]
+    quote: str | None  # a part of the candidate's answer, never text the model wrote
+    note: str
+
+
+class MarkAnswerResponse(_Model):
+    meta: LLMMeta
+    points: list[MarkedPoint]
+    marks: float  # the points' marks added up by code: a suggestion for a person to accept or change
+    hidden_parts: int = 0  # parts of the answer that looked like instructions to an AI, so the model didn't see them
+
+
+# ----------------------------------------------------------------------------- notes on an attempt
+
+
+class SummaryQuestion(_Model):
+    number: int = Field(ge=1, le=99)
+    type: Literal["single_choice", "multiple_choice", "short_text", "long_text", "code"]
+    topic: str | None = Field(default=None, max_length=80)
+    body: str = Field(min_length=1, max_length=5000)
+    marks: float = Field(gt=0, le=100)
+    awarded: float = Field(ge=0, le=100)
+    # The key points, or the right options' text.
+    expected: list[str] = Field(default_factory=list, max_length=10)
+    answer: str = Field(default="", max_length=20000)  # what they wrote, or the chosen options' text
+    # Key points the answer missed, when the hiring team's mark agrees with a suggestion that named them.
+    not_covered: list[str] = Field(default_factory=list, max_length=10)
+    partly: list[str] = Field(default_factory=list, max_length=10)
+
+
+class AssessmentSummaryRequest(_Model):
+    job_title: str | None = Field(default=None, max_length=160)
+    round_title: str = Field(max_length=160)
+    questions: list[SummaryQuestion] = Field(min_length=1, max_length=60)
+
+
+class AssessmentNote(_Model):
+    number: int  # the question it is about
+    point: str
+
+
+class AssessmentSummaryResponse(_Model):
+    meta: LLMMeta
+    overview: str  # written by code from the marks
+    went_well: list[AssessmentNote]
+    missed: list[AssessmentNote]  # every question without full marks, written by code
+    to_ask: list[str]

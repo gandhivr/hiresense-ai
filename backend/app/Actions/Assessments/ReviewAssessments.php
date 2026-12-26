@@ -142,6 +142,7 @@ final class ReviewAssessments
             'question' => $position + 1,
             'marks' => $marks,
             'previous' => $previous,
+            'ai_suggested' => collect($attempt->markSuggestions?->content['items'] ?? [])->firstWhere('position', $position)['marks'] ?? null,
         ], $actor);
 
         return $attempt->fresh();

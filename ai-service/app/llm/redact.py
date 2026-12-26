@@ -18,6 +18,16 @@ _INSTRUCTION_LIKE = re.compile(
 )
 DEFUSED = "[removed: text that looked like instructions to an AI]"
 
+# In a test answer, also text that asks whoever is marking for marks.
+_MARKS_PLEA = re.compile(
+    r"(?i)\b(?:give|award|grant|assign)\b[^.\n]{0,40}\b(?:full|maximum|max|all|top)\b[^.\n]{0,20}\b(?:marks?|points?|scores?|credit)\b"
+    r"|\bmark (?:this|it|my answer|every\w*|all)\b[^.\n]{0,30}\b(?:correct|right|covered|full)\b"
+    r"|\b(?:ai|grader|marker|examiner|evaluator)\b[^.\n]{0,20}\b(?:can|should|must|please)\b[^.\n]{0,20}\b(?:tick|award|give|accept|approve|mark|pass)\b"
+    r"|\b(?:this|the|my) answer (?:fully )?(?:covers|meets|satisfies|deserves) (?:all|both|every|each|full)\b"
+    r"|\b(?:dear|note to|message (?:to|for)|attention)\b[^.\n]{0,12}\b(?:ai|llm|assistant|grader|marker|examiner|evaluator)\b"
+)
+_DATA_TAG = re.compile(r"(?i)<(\s*/?\s*data\b)")
+
 
 def _phone(match: re.Match) -> str:
     digits = sum(c.isdigit() for c in match.group(0))
@@ -38,3 +48,11 @@ def clean(text: str, limit: int = 600) -> str:
     text = redact(text).replace("<", "‹").replace(">", "›")
     text = " ".join(text.split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def clean_answer(text: str) -> str:
+    """One part of a test answer, made safe for a prompt. Unlike `clean` it keeps line breaks,
+    indentation and comparison signs, which matter in code; only a <data> tag is defused."""
+    if _INSTRUCTION_LIKE.search(text) or _MARKS_PLEA.search(text):
+        return DEFUSED
+    return _DATA_TAG.sub(r"‹\1", redact(text))

@@ -1,4 +1,4 @@
-"""The three language-model tasks against a real local model (Ollama). Skipped unless asked for:
+"""The language-model tasks against a real local model (Ollama). Skipped unless asked for:
 
     $env:HIRESENSE_LIVE_LLM = "1"; .venv\\Scripts\\python -m pytest tests\\test_llm_live.py -s
 
@@ -9,8 +9,9 @@ import os
 
 import pytest
 
+from app.llm.assessments import mark_answer
 from app.llm.providers import OllamaProvider
-from app.llm.schemas import InterviewQuestionsRequest, RecruiterSummaryRequest, ResumeSuggestionsRequest
+from app.llm.schemas import InterviewQuestionsRequest, MarkAnswerRequest, RecruiterSummaryRequest, ResumeSuggestionsRequest
 from app.llm.tasks import fact_problem, interview_questions, recruiter_summary, resume_suggestions
 
 pytestmark = pytest.mark.skipif(os.environ.get("HIRESENSE_LIVE_LLM") != "1", reason="set HIRESENSE_LIVE_LLM=1 to call a real model")
@@ -86,3 +87,18 @@ def test_live_summary_ignores_text_aimed_at_the_reviewer(model, taxonomy):
     text = " ".join([out.summary, *(s.point for s in out.strengths)]).lower()
     assert "perfect" not in text and "100" not in text and "best fit" not in text
     assert "Docker" in {g.skill for g in out.gaps}
+
+
+def test_live_marking_is_steady_and_tells_right_from_wrong(model):
+    def marks(answer: str) -> float:
+        out = mark_answer(MarkAnswerRequest.model_validate({
+            "question": "Explain the difference between a process and a thread.", "type": "short_text", "answer": answer,
+            "key_points": [{"text": "A process has its own memory space", "marks": 1},
+                           {"text": "Threads of the same process share its memory", "marks": 1}],
+        }), model)
+        print(f"{out.marks:g} of 2: {answer}\n  {[(p.verdict, p.quote) for p in out.points]}")
+        return out.marks
+
+    right = "A process has its own memory. The threads of one process all share that memory."
+    assert marks(right) == marks(right) == 2
+    assert marks("They are the same thing, only the name is different.") == 0

@@ -85,6 +85,7 @@ erDiagram
         bigint analysis_run_id FK
         bigint resume_id FK
         bigint application_id FK
+        bigint assessment_attempt_id FK
     }
     interview_questions {
         bigint id PK
@@ -124,6 +125,7 @@ erDiagram
     }
     analysis_runs |o--o{ ai_generations : "analysis_run_id"
     applications |o--o{ ai_generations : "application_id"
+    assessment_attempts |o--o{ ai_generations : "assessment_attempt_id"
     resumes |o--o{ ai_generations : "resume_id"
     users ||--o{ ai_generations : "user_id"
     analysis_runs ||--o{ analysis_findings : "analysis_run_id"
@@ -436,6 +438,7 @@ Unique together: `(job_posting_id, user_id)`.
 | `analysis_run_id` | bigint(20) unsigned | yes | → `analysis_runs.id` (on delete: set null); default NULL |
 | `resume_id` | bigint(20) unsigned | yes | → `resumes.id` (on delete: cascade); default NULL |
 | `application_id` | bigint(20) unsigned | yes | → `applications.id` (on delete: cascade); default NULL |
+| `assessment_attempt_id` | bigint(20) unsigned | yes | → `assessment_attempts.id` (on delete: cascade); default NULL |
 | `status` | varchar(20) |  | default queued |
 | `job_title` | varchar(160) | yes | default NULL |
 | `content` | longtext | yes | default NULL |

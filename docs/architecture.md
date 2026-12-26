@@ -101,7 +101,7 @@ sequenceDiagram
 
 ## AI writing
 
-The language model is called only for wording: interview practice, clearer resume lines, and short notes in the hiring team's evidence summary. It never sees a name or contact line, and it never decides a fact.
+The language model is called only for wording: interview practice, clearer resume lines, short notes for the hiring team, and suggested marks for test answers. It never sees a name or contact line, and it never decides a fact or a mark: it says which key points an answer covers and where, code works out the marks, and a person accepts or changes them.
 
 ```mermaid
 flowchart LR
@@ -118,7 +118,7 @@ The overview the hiring team reads is computed from the analysis, not written by
 
 | Decision | Why |
 |---|---|
-| **Matching is deterministic code**, the language model optional | Testable (131 Python tests, a labelled evaluation set), free to run, works offline, and the demo can't break because an API is down |
+| **Matching is deterministic code**, the language model optional | Testable (157 Python tests, a labelled evaluation set), free to run, works offline, and the demo can't break because an API is down |
 | **One skill taxonomy** (`ai-service/data/skills.json`, 284 skills, 650+ spellings) read by both Python and Laravel | Matching quality depends on it more than on any model; one file means one truth |
 | **Estimates, never verdicts.** No ranking, no automatic rejection | A score is a reading aid with its evidence. People decide, and every stage change records who made it |
 | **Sanctum SPA cookies**, not tokens in `localStorage` | An XSS bug can't steal a session it can't read; CSRF is handled by Sanctum |

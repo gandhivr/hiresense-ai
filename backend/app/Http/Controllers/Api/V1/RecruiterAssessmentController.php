@@ -88,6 +88,8 @@ class RecruiterAssessmentController extends Controller
             'application.attempts' => fn ($q) => $q->where('assessment_round_id', $attempt->assessment_round_id),
             'answers.marker:id,name',
             'events',
+            'markSuggestions',
+            'aiSummary',
             'inviter:id,name',
             'round:id,pass_mark',
         ]));

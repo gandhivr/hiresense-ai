@@ -2867,6 +2867,120 @@
                 }
             }
         },
+        "/recruiter/assessments/{attempt}/suggest-marks": {
+            "post": {
+                "operationId": "assessmentAi.suggestMarks",
+                "summary": "POST /recruiter/assessments/{attempt}/suggest-marks \u2014 for the written answers still to mark, or all of them",
+                "tags": [
+                    "AssessmentAi"
+                ],
+                "parameters": [
+                    {
+                        "name": "attempt",
+                        "in": "path",
+                        "required": true,
+                        "description": "The attempt ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/recruiter/assessments/{attempt}/summary": {
+            "post": {
+                "operationId": "assessmentAi.summary",
+                "summary": "POST /recruiter/assessments/{attempt}/summary \u2014 notes on how the test went, from its final marks",
+                "tags": [
+                    "AssessmentAi"
+                ],
+                "parameters": [
+                    {
+                        "name": "attempt",
+                        "in": "path",
+                        "required": true,
+                        "description": "The attempt ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/recruiter/jobs/{job}/rounds": {
             "get": {
                 "operationId": "assessmentRound.index",
@@ -8529,7 +8643,9 @@
                         "enum": [
                             "interview_questions",
                             "resume_suggestions",
-                            "recruiter_summary"
+                            "recruiter_summary",
+                            "answer_marks",
+                            "assessment_summary"
                         ]
                     },
                     "status": {
@@ -8554,6 +8670,12 @@
                         ]
                     },
                     "application_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "assessment_id": {
                         "type": [
                             "integer",
                             "null"
@@ -8689,6 +8811,37 @@
                             "to_check"
                         ]
                     },
+                    "mark_suggestions": {
+                        "type": "object",
+                        "description": "While it runs too: suggestions arrive one answer at a time.",
+                        "properties": {
+                            "total": {
+                                "type": "integer"
+                            },
+                            "items": {}
+                        },
+                        "required": [
+                            "total",
+                            "items"
+                        ]
+                    },
+                    "assessment_summary": {
+                        "type": "object",
+                        "properties": {
+                            "overview": {},
+                            "went_well": {},
+                            "missed": {},
+                            "to_ask": {},
+                            "marks_awarded": {}
+                        },
+                        "required": [
+                            "overview",
+                            "went_well",
+                            "missed",
+                            "to_ask",
+                            "marks_awarded"
+                        ]
+                    },
                     "dropped": {
                         "type": "integer",
                         "description": "Items the model wrote that failed the fact checks and were left out."
@@ -8701,6 +8854,7 @@
                     "job_title",
                     "analysis_id",
                     "application_id",
+                    "assessment_id",
                     "model",
                     "error_message",
                     "created_at",
@@ -10017,6 +10171,36 @@
                         "required": [
                             "connected",
                             "events"
+                        ]
+                    },
+                    "ai": {
+                        "type": "object",
+                        "description": "AI help for the team, in the detail view only. The candidate's own resource has neither.",
+                        "properties": {
+                            "marks": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/components/schemas/AiGenerationResource"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "summary": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/components/schemas/AiGenerationResource"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            }
+                        },
+                        "required": [
+                            "marks",
+                            "summary"
                         ]
                     },
                     "questions": {

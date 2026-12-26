@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui'
+import type { MarkSuggestion } from '../../features/ai/hooks'
+import { AssessmentNotesCard, MarkingHelp, SuggestedMark } from '../../features/assessments/AiMarking'
 import { AnswerKey, AttemptStatusChip } from '../../features/assessments/components'
 import { formatMarks, isChoice, QUESTION_TYPE_LABEL } from '../../features/assessments/format'
 import MonitoringReport from '../../features/assessments/MonitoringReport'
 import { useAttemptReview, useMarkAnswer, type AttemptReview, type ReviewedQuestion } from '../../features/assessments/hooks'
+import { useMarkSuggestions } from '../../features/assessments/useMarkSuggestions'
 import { ApiError } from '../../lib/api'
 import { formatDateTime, formatDuration } from '../../lib/format'
 import { btn, card, input } from '../../lib/styles'
@@ -48,27 +51,37 @@ export default function AttemptReviewPage() {
 
       <Summary attempt={a} />
 
+      {a.status === 'submitted' && <AssessmentNotesCard key={`notes-${a.id}`} attempt={a} />}
+
       {a.started_at && a.monitoring && <MonitoringReport attempt={a} monitoring={a.monitoring} />}
 
       {a.status === 'submitted' && a.questions ? (
-        <section className="space-y-4" aria-label="Answers">
-          <h2 className="font-display text-3xl text-ink-900">Answers</h2>
-          <p className="max-w-2xl text-slate-600">
-            Choice answers were marked automatically: full marks only for exactly the right options. Mark written and code answers
-            against the guide; you can change any mark, including automatic ones.
-          </p>
-          <ol className="space-y-4">
-            {a.questions.map((q) => (
-              <AnswerCard key={`${a.id}-${q.position}`} attemptId={a.id} question={q} />
-            ))}
-          </ol>
-        </section>
+        <Answers key={`answers-${a.id}`} attempt={a} questions={a.questions} />
       ) : (
         <EmptyState title={a.status === 'in_progress' ? 'The candidate is taking it now' : 'Not taken yet'}>
           Answers appear here once the assessment is submitted, by the candidate or when its time runs out.
         </EmptyState>
       )}
     </article>
+  )
+}
+
+function Answers({ attempt: a, questions }: { attempt: AttemptReview; questions: ReviewedQuestion[] }) {
+  const marking = useMarkSuggestions(a)
+  return (
+    <section className="space-y-4" aria-label="Answers">
+      <h2 className="font-display text-3xl text-ink-900">Answers</h2>
+      <p className="max-w-2xl text-slate-600">
+        Choice answers were marked automatically: full marks only for exactly the right options. Mark written and code answers against the
+        guide; you can change any mark, including automatic ones.
+      </p>
+      <MarkingHelp marking={marking} />
+      <ol className="space-y-4">
+        {questions.map((q) => (
+          <AnswerCard key={q.position} attemptId={a.id} question={q} suggestion={marking.suggestionFor(q.position)} />
+        ))}
+      </ol>
+    </section>
   )
 }
 
@@ -159,11 +172,11 @@ function Fact({ label, value }: { label: string; value: string | number }) {
   )
 }
 
-function AnswerCard({ attemptId, question: q }: { attemptId: number; question: ReviewedQuestion }) {
+function AnswerCard({ attemptId, question: q, suggestion }: { attemptId: number; question: ReviewedQuestion; suggestion?: MarkSuggestion }) {
   const answered = isChoice(q.type) ? q.answer.selected_options.length > 0 : q.answer.text.trim() !== ''
 
   return (
-    <li className={`p-5 sm:p-6 ${card}`}>
+    <li id={`question-${q.position + 1}`} className={`scroll-mt-28 p-5 sm:p-6 ${card}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
@@ -197,6 +210,7 @@ function AnswerCard({ attemptId, question: q }: { attemptId: number; question: R
           <AnswerKey question={q} />
         </div>
       )}
+      {suggestion && <SuggestedMark attemptId={attemptId} question={q} suggestion={suggestion} />}
     </li>
   )
 }

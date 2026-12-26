@@ -79,6 +79,11 @@ class AttemptReviewResource extends JsonResource
                     'occurred_at' => $e->occurred_at?->toIso8601String(),
                 ])->values(),
             ]),
+            // AI help for the team, in the detail view only. The candidate's own resource has neither.
+            'ai' => $this->when($submitted && $this->relationLoaded('markSuggestions'), fn () => [
+                'marks' => $this->markSuggestions ? new AiGenerationResource($this->markSuggestions) : null,
+                'summary' => $this->aiSummary ? new AiGenerationResource($this->aiSummary) : null,
+            ]),
             'questions' => $this->when($submitted && $answers !== null, fn () => array_map(function (array $q, int $i) use ($answers) {
                 /** @var AssessmentAnswer|null $a */
                 $a = $answers->get($i);

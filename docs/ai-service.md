@@ -1,6 +1,6 @@
 # AI service (Phases 3–6)
 
-The Python service in `ai-service/` reads resumes and job descriptions and explains how well they match. Since Phase 6 it can also have a language model write practice questions, resume wording suggestions and notes for the hiring team ([AI writing](#ai-writing-phase-6)). Laravel is its only client. It has no database: Laravel stores everything it returns.
+The Python service in `ai-service/` reads resumes and job descriptions and explains how well they match. It can also have a language model write practice questions, resume wording suggestions and notes for the hiring team, and suggest marks for test answers ([AI writing](#ai-writing-phase-6)). Laravel is its only client. It has no database: Laravel stores everything it returns.
 
 Run it: `cd ai-service; .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8001`. Interactive docs are at http://127.0.0.1:8001/docs.
 
@@ -34,6 +34,8 @@ Run it: `cd ai-service; .venv\Scripts\python -m uvicorn app.main:app --host 127.
 | `POST /internal/v1/llm/interview-questions` | Job + evidenced skills + gaps → 3 technical, 2 behavioural, 2 scenario questions. |
 | `POST /internal/v1/llm/resume-suggestions` | Job + resume lines → up to 5 rewrites that keep the facts. |
 | `POST /internal/v1/llm/recruiter-summary` | Job + findings with quotes → overview, strengths tied to quotes, gaps, questions to check. |
+| `POST /internal/v1/llm/mark-answer` | One written or code answer + its marking guide → a verdict, a quote and suggested marks per key point. |
+| `POST /internal/v1/llm/assessment-summary` | A marked test → overview, where marks were lost, what went well, questions to ask next. |
 
 ### parse-resume
 
@@ -199,7 +201,7 @@ All calls go through `App\Services\Ai\AiClient`, which sends the token and the c
 
 Optional. Matching and scoring never use a language model; with `AI_LLM_PROVIDER=none` (the default) every other feature works and the AI writing features are hidden.
 
-| `AI_LLM_PROVIDER` | Model | Where resume text goes |
+| `AI_LLM_PROVIDER` | Model | Where resume text and test answers go |
 |---|---|---|
 | `none` | — | Nowhere. The `llm/*` endpoints answer `422 llm_disabled`. |
 | `ollama` | `AI_OLLAMA_MODEL` (default `llama3.2`) served by [Ollama](https://ollama.com) at `AI_OLLAMA_URL` | Stays on this computer. |
@@ -213,9 +215,12 @@ Other settings: `AI_LLM_TIMEOUT` (default 180 s), `AI_OLLAMA_KEEP_ALIVE` (defaul
 - **Checks on what the model writes:**
   - Resume rewrites may not add or drop a number or a skill. A `[placeholder]` is allowed if it holds no number. Rewrites that fail are left out and counted in `meta.dropped`; if every rewrite fails, the model is asked once more.
   - Recruiter summary: the **overview is written by code** from the statuses, never by the model. In testing, `llama3.2` twice wrote a paragraph that called evidenced skills missing or "limited". Each model sentence (a strength's point, a gap's point, a question to check) is removed if it passes a verdict ("good fit", "qualified", "recommend"…), uses a number that isn't in the data, or gives a skill a different status from the analysis. A strength whose sentence is removed keeps its quote.
+  - **Suggested marks** (`assessments.py`): the answer is cut into numbered sentences or lines of code, and the model may only point at those, so a quote is always the candidate's own text. For code it first says what the code does, then judges. The model gives verdicts and **code works out the marks** (partly = half, rounded down to 0.5). These become `unclear`, with no marks and a request to check by hand: credit with no part to show for it, a note that contradicts its verdict, and "not covered" when the answer has at least two thirds of the key point's own words. Function headers and comments don't count as proof. Marking runs at temperature 0 on Ollama, so the same answer gets the same suggestion. In a trial on 12 fresh fictional answers, `llama3.2` was 6 marks off out of 26, mostly too strict, so treat its suggestions as a prompt to look, not as marks.
+  - Lines in an answer that ask for marks or give the marker orders are hidden from the model and counted in `hidden_parts`, which the page shows.
+  - **Test summary:** the overview and where marks were lost are written by code from the team's marks. The model writes only what went well (for questions with at least 75% of the marks) and questions to ask, with the same verdict and number checks as above.
   - Interview questions must have a known category; fewer than 4 usable questions counts as a failed answer.
 - **One retry:** an answer that isn't valid JSON or fails a whole-answer check is retried once with a note on what was wrong, then reported as `422 llm_malformed`.
-- **Recorded with every result:** provider, model, prompt version (`PROMPT_VERSIONS` in `tasks.py`: `iq-1`, `rs-2`, `sum-3`) and time. The log has only token counts and timings, never prompts or answers.
+- **Recorded with every result:** provider, model, prompt version (`PROMPT_VERSIONS` in `tasks.py`: `iq-1`, `rs-2`, `sum-3`, `mark-1`, `notes-1`) and time. The log has only token counts and timings, never prompts or answers.
 
 | Error `detail.code` | HTTP | Meaning | Laravel |
 |---|---|---|---|
@@ -225,9 +230,9 @@ Other settings: `AI_LLM_TIMEOUT` (default 180 s), `AI_OLLAMA_KEEP_ALIVE` (defaul
 | `llm_refused` | 422 | The model declined | Fails at once with the message |
 | `llm_too_long` | 422 | Doesn't fit `AI_OLLAMA_NUM_CTX` | Fails at once with the message |
 
-**Speed on the development laptop** (RTX 3050, 4 GB; `llama3.2` runs about one third on the CPU): 20–90 s per answer, and up to 20 s more the first time after the model loads. The work is queued, so pages poll and people can leave and come back.
+**Speed on the development laptop** (RTX 3050, 4 GB; `llama3.2` runs about one third on the CPU): 20–90 s per answer, and up to 20 s more the first time after the model loads. A suggested mark takes 3–9 s an answer, and a test summary about 7 s. The work is queued, so pages poll and people can leave and come back.
 
-**How Laravel uses it:** `App\Jobs\RunAiGeneration` (3 tries, 240 s timeout, queue `retry_after` 300 s) sends the body built by `App\Services\Ai\LlmPayload` and stores the result in `ai_generations` (with `provider`, `model`, `prompt_version`) and, for practice sets, `interview_questions`. Payloads come from a finished analysis: an application's analysis uses its frozen `input`. Gaps leave out a requirement already met through its either/or alternative. Resume lines come from experience, projects, summary and achievements, never the header. `App\Services\Ai\AiFeatures` caches `llm/status` for 30 s and checks it afresh before starting anything.
+**How Laravel uses it:** `App\Jobs\RunAiGeneration` (3 tries, 240 s timeout, queue `retry_after` 300 s) sends the body built by `App\Services\Ai\LlmPayload` and stores the result in `ai_generations` (with `provider`, `model`, `prompt_version`) and, for practice sets, `interview_questions`. Payloads come from a finished analysis: an application's analysis uses its frozen `input`. Gaps leave out a requirement already met through its either/or alternative. Resume lines come from experience, projects, summary and achievements, never the header. For a test, one job suggests marks for one answer and queues the next, so suggestions appear one by one and a long test never hits the timeout. Neither payload has the candidate's name or the monitoring record. `App\Services\Ai\AiFeatures` caches `llm/status` for 30 s and checks it afresh before starting anything.
 
 | Laravel endpoint | Who | What |
 |---|---|---|
@@ -241,5 +246,7 @@ Other settings: `AI_LLM_TIMEOUT` (default 180 s), `AI_OLLAMA_KEEP_ALIVE` (defaul
 | `PATCH /api/v1/ai/generations/{id}/questions/{q}` | owner | `{"practiced": true}` to tick a question off, `false` to undo |
 | `DELETE /api/v1/ai/generations/{id}` | owner | Delete a practice set or suggestions |
 | `POST /api/v1/recruiter/applications/{id}/summary` | the job's hiring team | Starts a summary; the latest appears as `ai_summary` on the applicant. Candidates never see it. |
+| `POST /api/v1/recruiter/assessments/{id}/suggest-marks` | the job's hiring team | Suggests marks for the written and code answers still to be marked, or for all of them once every one has a mark. Changes no marks. Appears as `ai.marks` on the assessment. |
+| `POST /api/v1/recruiter/assessments/{id}/summary` | the job's hiring team | Writes the test summary, once every answer has a mark. Appears as `ai.summary`. Candidates never see either. |
 
-Starting AI writing is limited to 6 a minute and 60 a day per person. Suggestions quote the resume, so they are deleted with their analysis; practice sets quote nothing from it and are kept until deleted.
+Starting AI writing is limited to 6 a minute and 60 a day per person. Suggestions quote the resume, so they are deleted with their analysis; practice sets quote nothing from it and are kept until deleted. Suggested marks and test summaries quote the answers, so they are deleted with the assessment.

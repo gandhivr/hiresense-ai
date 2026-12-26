@@ -3,7 +3,7 @@
   "info": {
     "title": "HireSense AI service",
     "description": "Internal service for Laravel: reads resumes and job descriptions and explains how well they match.",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "paths": {
     "/health": {
@@ -335,10 +335,191 @@
           }
         ]
       }
+    },
+    "/internal/v1/llm/mark-answer": {
+      "post": {
+        "summary": "Llm Mark Answer",
+        "operationId": "llm_mark_answer_internal_v1_llm_mark_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkAnswerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/llm/assessment-summary": {
+      "post": {
+        "summary": "Llm Assessment Summary",
+        "operationId": "llm_assessment_summary_internal_v1_llm_assessment_summary_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentSummaryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "AssessmentNote": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "point": {
+            "type": "string",
+            "title": "Point"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "point"
+        ],
+        "title": "AssessmentNote"
+      },
+      "AssessmentSummaryRequest": {
+        "properties": {
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "round_title": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Round Title"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryQuestion"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "round_title",
+          "questions"
+        ],
+        "title": "AssessmentSummaryRequest"
+      },
+      "AssessmentSummaryResponse": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/LLMMeta"
+          },
+          "overview": {
+            "type": "string",
+            "title": "Overview"
+          },
+          "went_well": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentNote"
+            },
+            "type": "array",
+            "title": "Went Well"
+          },
+          "missed": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentNote"
+            },
+            "type": "array",
+            "title": "Missed"
+          },
+          "to_ask": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "To Ask"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "overview",
+          "went_well",
+          "missed",
+          "to_ask"
+        ],
+        "title": "AssessmentSummaryResponse"
+      },
       "Body_parse_resume_internal_v1_parse_resume_post": {
         "properties": {
           "file": {
@@ -851,6 +1032,162 @@
           "message"
         ],
         "title": "LLMStatus"
+      },
+      "MarkAnswerRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "short_text",
+              "long_text",
+              "code"
+            ],
+            "title": "Type"
+          },
+          "code_language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Language"
+          },
+          "key_points": {
+            "items": {
+              "$ref": "#/components/schemas/MarkingPoint"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Key Points"
+          },
+          "answer": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "type",
+          "key_points",
+          "answer"
+        ],
+        "title": "MarkAnswerRequest"
+      },
+      "MarkAnswerResponse": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/LLMMeta"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/MarkedPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "marks": {
+            "type": "number",
+            "title": "Marks"
+          },
+          "hidden_parts": {
+            "type": "integer",
+            "title": "Hidden Parts",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "points",
+          "marks"
+        ],
+        "title": "MarkAnswerResponse"
+      },
+      "MarkedPoint": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          },
+          "marks": {
+            "type": "number",
+            "title": "Marks"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "covered",
+              "partly",
+              "not_covered",
+              "unclear"
+            ],
+            "title": "Verdict"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "max",
+          "marks",
+          "verdict",
+          "quote",
+          "note"
+        ],
+        "title": "MarkedPoint"
+      },
+      "MarkingPoint": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "marks": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Marks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "marks"
+        ],
+        "title": "MarkingPoint"
       },
       "MatchJob": {
         "properties": {
@@ -1681,6 +2018,96 @@
           "point"
         ],
         "title": "SummaryGap"
+      },
+      "SummaryQuestion": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Number"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "single_choice",
+              "multiple_choice",
+              "short_text",
+              "long_text",
+              "code"
+            ],
+            "title": "Type"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body"
+          },
+          "marks": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Marks"
+          },
+          "awarded": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Awarded"
+          },
+          "expected": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Expected"
+          },
+          "answer": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Answer",
+            "default": ""
+          },
+          "not_covered": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Not Covered"
+          },
+          "partly": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Partly"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "type",
+          "body",
+          "marks",
+          "awarded"
+        ],
+        "title": "SummaryQuestion"
       },
       "SummaryStrength": {
         "properties": {

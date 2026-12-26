@@ -19,12 +19,12 @@ function aiWriting(site: Site): ReactNode {
     case 'off':
       return 'AI writing is switched off here, so nothing is sent to a language model.'
     case 'local':
-      return 'AI writing runs on a language model on this installation’s own server. Resume text doesn’t leave it.'
+      return 'AI writing runs on a language model on this installation’s own server. Resume text and test answers don’t leave it.'
     case 'external':
       return (
         <>
           AI writing uses a hosted language model{site.ai_provider ? <> ({site.ai_provider})</> : null}. When someone asks for AI
-          writing, the resume lines and job text it needs are sent to that provider. The resume’s header (name and contact
+          writing, the resume lines, job text or test answers it needs are sent to that provider. The resume’s header (name and contact
           lines) is never sent.
         </>
       )
@@ -64,7 +64,9 @@ export default function PrivacyPage() {
             <li>
               <strong>Assessments:</strong> your answers and their marks. If a hiring team monitors a test, you’re told before you
               start, and the page also records facts such as leaving it, blocked pasting or the Print Screen key. It never uses your
-              camera or microphone, and never keeps what you tried to paste.
+              camera or microphone, and never keeps what you tried to paste. The hiring team can ask an AI model to suggest marks for
+              written answers and to write notes on a marked test; a person decides every mark. Your name and what the monitoring
+              recorded aren’t sent to the model.
             </li>
             <li>
               <strong>An activity log:</strong> what was done and when, with the IP address and browser, never the content

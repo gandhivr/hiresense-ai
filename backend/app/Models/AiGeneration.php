@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Text a language model wrote: an interview practice set, resume line suggestions, or a
- * recruiter summary. Set only by the app (guarded), never from request input.
+ * Text a language model wrote: an interview practice set, resume line suggestions, a recruiter
+ * summary, or suggested marks and notes for an assessment. Set only by the app (guarded), never from request input.
  */
 class AiGeneration extends Model
 {
@@ -46,6 +46,11 @@ class AiGeneration extends Model
     public function application(): BelongsTo
     {
         return $this->belongsTo(Application::class);
+    }
+
+    public function assessmentAttempt(): BelongsTo
+    {
+        return $this->belongsTo(AssessmentAttempt::class);
     }
 
     public function questions(): HasMany

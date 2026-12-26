@@ -25,6 +25,7 @@ Career and recruitment platform. Candidates see how their resume matches a job, 
 - See applicants in the order they applied, each with the evidence for every skill. HireSense never ranks or rejects anyone.
 - Move applications through Applied, In review, Interview, Offer and Not selected, with notes for the hiring team. An optional AI summary is checked against the evidence.
 - Assess applicants in rounds (for example aptitude, then technical) from the organization's question bank, which can start from 19 hand-checked sample questions. Invite an applicant to a round, with extra time when they ask for it. Choice answers mark themselves; written and code answers are marked by the team against a marking guide. Results never move an application on their own.
+- Ask the optional AI for help with marking: it suggests marks for written and code answers, key point by key point, with the candidate's own words quoted. A person accepts or changes every mark. Once a test is marked, it can also write a short summary: where marks were lost, what went well and what to ask next.
 - Allow a retest, with a reason, when something went wrong (for example, the internet stopped). Every try is kept with its own answers and marks, and the new one uses questions the candidate hasn't seen first, if the round has more.
 - Monitor a test: it asks for full screen, blocks copying and pasting, shows the candidate's name across the page, and records things like leaving the page. The team sees these as facts next to the answers. It can't block screenshots or see a phone or another computer.
 
@@ -165,10 +166,10 @@ For a public server, `docker-compose.prod.yml` adds Caddy in front for HTTPS: se
 
 ## AI writing (optional)
 
-Practice interview questions, clearer resume wording and evidence notes for the hiring team are written by a language model. Matching never uses one, and with AI writing switched off (`AI_LLM_PROVIDER=none`, the default) these features are simply hidden. Set it in `ai-service/.env`, then restart the AI service:
+Practice interview questions, clearer resume wording, evidence notes for the hiring team, suggested marks and test summaries are written by a language model. Matching never uses one, and with AI writing switched off (`AI_LLM_PROVIDER=none`, the default) these features are simply hidden. Set it in `ai-service/.env`, then restart the AI service:
 
-- **A model on this computer (free; resume text stays on the machine):** install [Ollama](https://ollama.com), run `ollama pull llama3.2`, and set `AI_LLM_PROVIDER=ollama`. Answers take from 20 seconds to a minute or two, depending on the graphics card.
-- **The Claude API (faster; sends job text and redacted resume lines to Anthropic, billed per use):** set `AI_LLM_PROVIDER=anthropic`. For credentials, sign in once with `ant auth login` (the SDK finds that sign-in by itself), or set `ANTHROPIC_API_KEY` (or `AI_ANTHROPIC_API_KEY` in `ai-service/.env`). The default model is `claude-opus-5-5` with low effort, and server-side refusal fallback is on.
+- **A model on this computer (free; resume text and test answers stay on the machine):** install [Ollama](https://ollama.com), run `ollama pull llama3.2`, and set `AI_LLM_PROVIDER=ollama`. Answers take from 20 seconds to a minute or two, depending on the graphics card.
+- **The Claude API (faster; sends job text, and redacted resume lines and test answers, to Anthropic, billed per use):** set `AI_LLM_PROVIDER=anthropic`. For credentials, sign in once with `ant auth login` (the SDK finds that sign-in by itself), or set `ANTHROPIC_API_KEY` (or `AI_ANTHROPIC_API_KEY` in `ai-service/.env`). The default model is `claude-opus-5-5` with low effort, and server-side refusal fallback is on.
 
 All settings, the guardrails and the API are in [docs/ai-service.md](docs/ai-service.md#ai-writing-phase-6).
 
@@ -255,7 +256,8 @@ cd backend;    php artisan hiresense:database-doc                               
 - Candidates review the skills read from their resume and can correct them before any match.
 - Recruiters see applicants in the order they applied, never ranked by score. People move each application through its stages; nothing is accepted or rejected automatically, and every change is logged with who made it.
 - A candidate sees the same estimate and evidence the hiring team sees for their application, but never the team's internal notes.
-- Assessment marks are a record for the hiring team to read with everything else. A pass mark is only a guide shown next to them; nobody is invited, moved on or turned down automatically. Candidates are told the rules before the timer starts, and can ask for extra time.
+- Assessment marks are given by a person or, for choice questions, by an exact match with the right options. The AI can only suggest: its marks don't count until someone on the team accepts them, each one shows the words it is based on, and it isn't given the candidate's name or what monitoring recorded. A small local model is often wrong, usually too strict, and the page says so.
+- Marks are a record for the hiring team to read with everything else. A pass mark is only a guide shown next to them; nobody is invited, moved on or turned down automatically. Candidates are told the rules before the timer starts, and can ask for extra time.
 - Monitoring a test records facts, not a verdict: nothing is labelled cheating, and marks don't change. Candidates are told what is recorded before they start, and it can be turned off for someone who needs that. No camera or microphone is used, and what someone tried to paste isn't kept.
 - Name, photo, age, gender, address and other protected traits are never used in matching.
 - AI-written text is always labelled with the model that wrote it, and can be edited, dismissed or deleted. The model only words things: facts go in with ids it must point at, and the code fills in the real quotes. Rewrites that change a number or a skill, and notes that pass a verdict or misstate the evidence, are removed before anyone sees them. The overview the hiring team reads is computed from the analysis, not written by the model.

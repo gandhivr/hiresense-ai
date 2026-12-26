@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, del, post, put, type Paginated } from '../../lib/api'
+import type { AiGeneration } from '../ai/hooks'
 
 export type QuestionType = 'single_choice' | 'multiple_choice' | 'short_text' | 'long_text' | 'code'
 export type RoundType = 'aptitude' | 'technical' | 'interview'
@@ -170,6 +171,8 @@ export interface AttemptReview {
   candidate: { name: string; email: string } | null
   job: { id: number; title: string } | null
   questions?: ReviewedQuestion[]
+  /** AI help for the team, on the attempt's own page once submitted. The candidate never sees it. */
+  ai?: { marks: AiGeneration | null; summary: AiGeneration | null }
 }
 
 export interface ReviewedQuestion extends PaperQuestion {

@@ -34,6 +34,8 @@ const AI_KIND: Record<string, string> = {
   interview_questions: 'Interview practice',
   resume_suggestions: 'Resume wording',
   recruiter_summary: 'Evidence summary',
+  answer_marks: 'Suggested marks',
+  assessment_summary: 'Test summary',
 }
 
 const SUBJECT: Record<string, string> = {
