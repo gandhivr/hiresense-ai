@@ -116,7 +116,7 @@ def test_a_gemini_key_alone_chooses_the_question_writer(client, auth, monkeypatc
     assert body["question_writer"] == {"enabled": True, "provider": "gemini", "model": "gemini-3.8-flash", "ready": True, "message": "Ready"}
 
 
-def test_a_model_is_built_once_for_each_settings_object():
+def test_a_model_is_built_once_for_each_settings_object(client):
     def build(settings):
         return []  # stands in for a provider
 
@@ -126,6 +126,7 @@ def test_a_model_is_built_once_for_each_settings_object():
         built = _once(build)
         assert _once(build) is built and not any(built is old for old in seen)
         seen.append(built)
+
 
 CHOICE = {
     "Q1": {"question": "Which command creates a new branch and switches to it?", "reason": "-c creates it.", "right": "git switch -c work",

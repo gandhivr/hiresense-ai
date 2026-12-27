@@ -5,11 +5,14 @@ from fastapi.testclient import TestClient
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.main import app
 from app.skills import get_taxonomy
 
 TOKEN = "t" * 40
+
+# No test reads ai-service/.env: a test that needs a setting sets it, so results are the same here and in CI.
+Settings.model_config["env_file"] = None
 
 
 @pytest.fixture(scope="session")
