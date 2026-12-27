@@ -224,7 +224,8 @@ def _build_question_writer(settings: Settings) -> LLMProvider | None:
         return None
     from app.llm.gemini import GeminiProvider  # it imports this module
 
-    return GeminiProvider(key, settings.gemini_model, settings.gemini_thinking, min(settings.llm_timeout, 90.0))
+    return GeminiProvider(key, settings.gemini_model, settings.gemini_thinking, min(settings.llm_timeout, 90.0),
+                          backup=settings.gemini_backup_model.strip())
 
 
 _remembered: dict[Callable, tuple[Settings, LLMProvider | None]] = {}

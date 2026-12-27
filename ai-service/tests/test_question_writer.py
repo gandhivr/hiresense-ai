@@ -24,16 +24,19 @@ SCHEMA = {"type": "object", "properties": {"a": {"type": "string"}}, "required":
 # --------------------------------------------------------------------------------------- Gemini
 
 
-def gemini(*responses, sent=None, waits=None):
+def gemini(*responses, sent=None, waits=None, **options):
     left = list(responses)
 
     def handle(request: httpx.Request) -> httpx.Response:
         if sent is not None:
             sent.append(request)
-        return left.pop(0)
+        answer = left.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     return GeminiProvider("test-key", "gemini-test", "low", 30, transport=httpx.MockTransport(handle),
-                          sleep=(waits if waits is not None else []).append)
+                          sleep=(waits if waits is not None else []).append, **options)
 
 
 def answered(text, status="completed"):
@@ -81,6 +84,34 @@ def test_gemini_errors_are_said_plainly(response, code, words):
     with pytest.raises(LLMError, match=words) as e:
         ask(gemini(response))
     assert e.value.code == code
+
+
+@pytest.mark.parametrize("trouble", [failed(503), failed(429, "quota_exceeded"), httpx.ReadTimeout("slow")])
+def test_a_busy_model_hands_over_to_the_backup(trouble):
+    sent, waits, now = [], [], [0.0]
+    ok = answered('{"a": "b"}')
+    p = gemini(trouble, ok, ok, ok, ok, sent=sent, waits=waits, backup="gemini-small", clock=lambda: now[0])
+    assert p.model == "gemini-test"
+    assert ask(p) == '{"a": "b"}' and p.model == "gemini-small"  # named as the writer of this answer
+    assert waits == []  # nobody waits for the busy one
+    now[0] = 599
+    ask(p)
+    now[0] = 630  # over ten minutes, but its last answer is fresh: still the same writer
+    assert p.model == "gemini-small"
+    ask(p)
+    now[0] = 700
+    assert p.model == "gemini-test"
+    ask(p)
+    assert [json.loads(r.content)["model"] for r in sent] == ["gemini-test", "gemini-small", "gemini-small", "gemini-small", "gemini-test"]
+
+
+def test_the_backup_does_not_hide_a_wrong_key_or_its_own_trouble():
+    with pytest.raises(LLMError, match="API key"):
+        ask(gemini(failed(401), backup="gemini-small"))
+    waits = []
+    with pytest.raises(LLMError, match="Try again in a few minutes"):
+        ask(gemini(failed(503), failed(503), failed(503), failed(503), waits=waits, backup="gemini-small"))
+    assert waits == [5, 20]
 
 
 def test_gemini_status_is_remembered():

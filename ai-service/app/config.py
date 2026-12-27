@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     # without one, the model above does. Resumes, answers and names never go to Gemini.
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.8-flash"
+    gemini_backup_model: str = "gemini-3.5-flash-lite"  # writes while the main one is overloaded; "" for none
     gemini_thinking: Literal["low", "medium", "high"] = "low"
     # Compare drafted answers with the official documentation pages in data/doc_sources.json.
     source_check: bool = True
