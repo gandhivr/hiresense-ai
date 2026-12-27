@@ -11,7 +11,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * An assessment as the candidate sees it. While it is in progress, the questions come without
  * the answer key or the marking guide; after it is submitted, the questions aren't shown again
- * and neither are marks: marking is the hiring team's.
+ * and neither are marks: marking is the hiring team's. In a one-at-a-time round, only the
+ * question they are on is sent, never the ones to come.
  *
  * @mixin AssessmentAttempt
  */
@@ -46,6 +47,8 @@ class AttemptResource extends JsonResource
             ] : null,
             // Whether the page watches for leaving, pasting and so on; the rules say so before Start.
             'monitored' => (bool) $this->monitored,
+            // One question at a time, in order, with no way back.
+            'one_at_a_time' => $this->isOneAtATime(),
             'question_count' => $this->paper !== null ? count($this->questions()) : $this->expectedQuestions(),
             'available_until' => $this->available_until?->toIso8601String(),
             'started_at' => $this->started_at?->toIso8601String(),
@@ -60,8 +63,8 @@ class AttemptResource extends JsonResource
                 'marks' => $q['marks'],
                 'options' => $q['options'] === null ? null : array_map(fn ($o) => ['id' => $o['id'], 'text' => $o['text']], $q['options']),
                 'code_language' => $q['code_language'],
-            ], $this->questions(), array_keys($this->questions()))),
-            'answers' => $this->when($showPaper, fn () => $this->answers->map(fn (AssessmentAnswer $a) => [
+            ], $this->openQuestions(), array_keys($this->openQuestions()))),
+            'answers' => $this->when($showPaper, fn () => $this->answers->whereIn('position', array_keys($this->openQuestions()))->map(fn (AssessmentAnswer $a) => [
                 'position' => $a->position,
                 'selected_options' => $a->selected_options ?? [],
                 'text' => $a->text ?? '',
@@ -70,7 +73,15 @@ class AttemptResource extends JsonResource
         ];
     }
 
-    /** Before the start, the questions aren't drawn yet: how many the round will give. */
+    /** @return array<int, array<string, mixed>> the questions they may see now, by position */
+    private function openQuestions(): array
+    {
+        return $this->isOneAtATime()
+            ? array_intersect_key($this->questions(), [$this->current_position => true])
+            : $this->questions();
+    }
+
+    /** Before the start, the questions aren't drawn yet: how many the round will give, and how many were prepared. */
     private function expectedQuestions(): ?int
     {
         if (! $this->relationLoaded('round') || $this->round === null) {
@@ -78,6 +89,6 @@ class AttemptResource extends JsonResource
         }
         $pool = $this->round->questions_count ?? $this->round->questions()->count();
 
-        return $this->round->drawCount((int) $pool);
+        return $this->round->drawCount((int) $pool) + count($this->prepared ?? []);
     }
 }

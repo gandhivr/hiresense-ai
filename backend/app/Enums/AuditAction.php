@@ -41,6 +41,7 @@ enum AuditAction: string
     case QuestionDeleted = 'assessment.question_deleted';
     case RoundSaved = 'assessment.round_saved';
     case RoundDeleted = 'assessment.round_deleted';
+    case InterviewPrepared = 'assessment.interview_prepared';
     case AssessmentInvited = 'assessment.invited';
     case AssessmentCancelled = 'assessment.cancelled';
     case AssessmentStarted = 'assessment.started';
@@ -84,6 +85,7 @@ enum AuditAction: string
             self::QuestionDeleted => 'Deleted a question from the question bank',
             self::RoundSaved => 'Saved an assessment round',
             self::RoundDeleted => 'Removed an assessment round',
+            self::InterviewPrepared => 'Changed an applicant’s interview questions',
             self::AssessmentInvited => 'Invited an applicant to an assessment',
             self::AssessmentCancelled => 'Cancelled an assessment invitation',
             self::AssessmentStarted => 'Started an assessment',

@@ -5,6 +5,8 @@ namespace App\Jobs;
 use App\Enums\AiGenerationKind;
 use App\Enums\AnalysisStatus;
 use App\Enums\AttemptStatus;
+use App\Enums\QuestionType;
+use App\Http\Requests\Assessments\QuestionRequest;
 use App\Models\AiGeneration;
 use App\Services\Ai\AiClient;
 use App\Services\Ai\AiRequestRejected;
@@ -13,6 +15,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /** Asks the AI service's language model to write one piece of text, and stores it with its model and prompt version. */
@@ -38,6 +41,10 @@ class RunAiGeneration implements ShouldQueue
     private const GAP_STATUSES = ['missing', 'weak', 'unclear'];
 
     private const VERDICTS = ['covered', 'partly', 'not_covered', 'unclear'];
+
+    private const ABOUT = ['resume', 'gap', 'responsibility'];
+
+    private const CHECKED = ['agreed', 'disagreed', 'not_checked'];
 
     public function __construct(public int $generationId) {}
 
@@ -163,6 +170,8 @@ class RunAiGeneration implements ShouldQueue
                     // The marks it describes, so the page can say when they have changed since.
                     'marks_awarded' => $generation->assessmentAttempt?->marks_awarded,
                 ],
+                AiGenerationKind::InterviewDraft, AiGenerationKind::QuestionDrafts => $content = ($generation->content ?? [])
+                    + self::drafts($result['questions'] ?? [], $generation->kind === AiGenerationKind::InterviewDraft, (int) ($meta['dropped'] ?? 0)),
                 AiGenerationKind::AnswerMarks => null, // stored answer by answer in suggestNextMark()
             };
 
@@ -303,6 +312,63 @@ class RunAiGeneration implements ShouldQueue
             'went_well' => $notes($result['went_well'] ?? [], 3, 300),
             'missed' => $notes($result['missed'] ?? [], $questions, 1500), // written by code, for every question
             'to_ask' => self::strings($result['to_ask'] ?? [], 3, 240),
+        ];
+    }
+
+    /**
+     * Drafted questions, in the shape the question form takes. One the form would refuse is left out:
+     * nobody should be offered a draft they can't add.
+     *
+     * @return array{questions: list<array<string, mixed>>, dropped: int}
+     */
+    private static function drafts(mixed $items, bool $interview, int $dropped): array
+    {
+        $given = collect(is_array($items) ? $items : [])->filter(fn ($q) => is_array($q))->take(8);
+        $questions = $given->map(fn ($q) => self::draft($q, $interview))->filter()->values();
+
+        return ['questions' => $questions->all(), 'dropped' => $dropped + $given->count() - $questions->count()];
+    }
+
+    /**
+     * @param  array<string, mixed>  $q
+     * @return array<string, mixed>|null
+     */
+    private static function draft(array $q, bool $interview): ?array
+    {
+        $choice = ($q['type'] ?? null) === QuestionType::SingleChoice->value;
+        if ($interview && $choice) {
+            return null; // an interview is answered in writing
+        }
+        $points = collect(is_array($q['key_points'] ?? null) ? $q['key_points'] : [])
+            ->filter(fn ($p) => is_array($p) && is_string($p['text'] ?? null))
+            ->take(10)
+            ->map(fn ($p) => ['text' => Str::limit(trim($p['text']), 300, ''), 'marks' => 1])
+            ->values();
+        $input = [
+            'type' => $q['type'] ?? null,
+            'topic' => is_string($q['topic'] ?? null) ? Str::limit($q['topic'], 80, '') : null,
+            'body' => $q['body'] ?? null,
+            'marks' => $choice ? 1 : max(1, $points->count()),
+            'options' => $choice ? self::strings($q['options'] ?? [], 8, 500) : null,
+            'correct' => $choice && is_int($q['correct_option'] ?? null) ? [$q['correct_option']] : null,
+            'key_points' => $choice ? null : $points->all(),
+            'code_language' => is_string($q['code_language'] ?? null) ? Str::limit($q['code_language'], 30, '') : null,
+        ];
+        try {
+            QuestionRequest::validateInput($input);
+        } catch (ValidationException) {
+            return null;
+        }
+
+        $about = is_array($q['about'] ?? null) ? $q['about'] : [];
+
+        return $input + [
+            'about' => in_array($about['kind'] ?? null, self::ABOUT, true) && is_string($about['text'] ?? null)
+                ? ['kind' => $about['kind'], 'text' => Str::limit($about['text'], 600, '')]
+                : null,
+            'reason' => $choice && is_string($q['reason'] ?? null) ? Str::limit($q['reason'], 300, '') : null,
+            // Whether the model picked the same option again without seeing the key. A hint, not proof.
+            'checked' => $choice ? (in_array($q['checked'] ?? null, self::CHECKED, true) ? $q['checked'] : 'not_checked') : null,
         ];
     }
 

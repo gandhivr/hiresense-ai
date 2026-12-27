@@ -3,7 +3,7 @@
   "info": {
     "title": "HireSense AI service",
     "description": "Internal service for Laravel: reads resumes and job descriptions and explains how well they match.",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "paths": {
     "/health": {
@@ -421,6 +421,92 @@
           }
         ]
       }
+    },
+    "/internal/v1/llm/draft-interview": {
+      "post": {
+        "summary": "Llm Draft Interview",
+        "operationId": "llm_draft_interview_internal_v1_llm_draft_interview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewDraftResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/llm/draft-questions": {
+      "post": {
+        "summary": "Llm Draft Questions",
+        "operationId": "llm_draft_questions_internal_v1_llm_draft_questions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionDraftsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionDraftsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -602,6 +688,177 @@
         ],
         "title": "BreakdownItem"
       },
+      "DraftBasis": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "resume",
+              "gap",
+              "responsibility"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "DraftBasis",
+        "description": "What a question is about: chosen by code, never written by the model."
+      },
+      "DraftedInterviewQuestion": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "long_text",
+            "title": "Type"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "key_points": {
+            "items": {
+              "$ref": "#/components/schemas/MarkingPoint"
+            },
+            "type": "array",
+            "title": "Key Points"
+          },
+          "about": {
+            "$ref": "#/components/schemas/DraftBasis"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "topic",
+          "body",
+          "key_points",
+          "about"
+        ],
+        "title": "DraftedInterviewQuestion"
+      },
+      "DraftedQuestion": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "single_choice",
+              "short_text",
+              "long_text",
+              "code"
+            ],
+            "title": "Type"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "marks": {
+            "type": "integer",
+            "title": "Marks"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "correct_option": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Option"
+          },
+          "key_points": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MarkingPoint"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Points"
+          },
+          "code_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Language"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "agreed",
+                  "disagreed",
+                  "not_checked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "topic",
+          "body",
+          "marks"
+        ],
+        "title": "DraftedQuestion"
+      },
       "EducationRequirement": {
         "properties": {
           "level": {
@@ -767,6 +1024,85 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InterviewDraftRequest": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/LLMJob"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeLine"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Lines"
+          },
+          "evidenced_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Evidenced Skills"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/SkillGap"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Gaps"
+          },
+          "avoid": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Avoid"
+          },
+          "used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Used"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "job"
+        ],
+        "title": "InterviewDraftRequest"
+      },
+      "InterviewDraftResponse": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/LLMMeta"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/DraftedInterviewQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "questions"
+        ],
+        "title": "InterviewDraftResponse"
       },
       "InterviewQuestion": {
         "properties": {
@@ -1577,6 +1913,89 @@
           "warnings"
         ],
         "title": "ParseResumeResponse"
+      },
+      "QuestionDraftsRequest": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Topic"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "single_choice",
+              "short_text",
+              "long_text",
+              "code"
+            ],
+            "title": "Type"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Level",
+            "default": "intermediate"
+          },
+          "code_language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Language"
+          },
+          "avoid": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Avoid"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 3
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic",
+          "type"
+        ],
+        "title": "QuestionDraftsRequest"
+      },
+      "QuestionDraftsResponse": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/LLMMeta"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/DraftedQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "questions"
+        ],
+        "title": "QuestionDraftsResponse"
       },
       "RecruiterSummaryRequest": {
         "properties": {

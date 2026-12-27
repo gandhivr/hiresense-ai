@@ -12,7 +12,9 @@ use App\Models\AnalysisFinding;
 use App\Models\AnalysisRun;
 use App\Models\AssessmentAnswer;
 use App\Models\AssessmentAttempt;
+use App\Models\AssessmentRound;
 use App\Models\JobPosting;
+use App\Models\Organization;
 use App\Models\Resume;
 use App\Models\ResumeSection;
 use Illuminate\Support\Collection;
@@ -38,6 +40,8 @@ class LlmPayload
             'recruiter_summary' => self::summary($generation),
             'answer_marks' => null, // one request per answer: see answer()
             'assessment_summary' => self::assessment($generation),
+            'interview_draft' => self::interviewDraft($generation),
+            'question_drafts' => self::questionDrafts($generation),
         };
     }
 
@@ -68,19 +72,9 @@ class LlmPayload
             return null;
         }
 
-        $lines = $resume->sections
-            ->filter(fn (ResumeSection $s) => in_array($s->section_type, self::RESUME_LINE_SECTIONS, true))
-            ->flatMap(fn (ResumeSection $s) => collect(preg_split('/\R/u', (string) $s->extracted_text))
-                ->map(fn ($line) => trim($line))
-                ->filter(fn ($line) => mb_strlen($line) >= 15)
-                ->map(fn ($line) => ['text' => Str::limit($line, 600, ''), 'section' => $s->section_type]))
-            ->take(60)
-            ->values()
-            ->all();
-
         return [
             'job' => $job,
-            'lines' => $lines,
+            'lines' => self::resumeLines($resume->sections->map(fn (ResumeSection $s) => ['type' => $s->section_type, 'text' => $s->extracted_text])),
             'listed_only' => self::findings($run)->where('status', 'weak')->pluck('skill_name')->unique()->values()->take(60)->all(),
         ];
     }
@@ -197,6 +191,94 @@ class LlmPayload
                 ];
             })->values()->all(),
         ];
+    }
+
+    /**
+     * One applicant's interview: the resume and job as they were when they applied, without the
+     * resume's header, and what they are already asked, so new questions are about something else.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function interviewDraft(AiGeneration $generation): ?array
+    {
+        $application = $generation->application()->with('analysis')->first();
+        $round = $generation->assessment_round_id ? AssessmentRound::with('questions')->find($generation->assessment_round_id) : null;
+        $run = $application?->analysis;
+        if (! $round || ! $run || $run->status !== AnalysisStatus::Completed || ! ($job = self::job($run))) {
+            return null;
+        }
+        $findings = self::findings($run);
+        $prepared = $application->preparedQuestions()->where('assessment_round_id', $round->id)->get();
+        $lastDraft = AiGeneration::where('kind', $generation->kind)
+            ->where('application_id', $application->id)
+            ->where('assessment_round_id', $round->id)
+            ->where('id', '<', $generation->id)
+            ->where('status', AnalysisStatus::Completed)
+            ->latest('id')
+            ->first();
+
+        return [
+            'job' => $job,
+            'lines' => self::resumeLines(collect($run->input['resume']['sections'] ?? [])),
+            'evidenced_skills' => $findings->where('status', 'matched')->pluck('skill_name')->unique()->values()->take(60)->all(),
+            'gaps' => self::gaps($findings)
+                ->sortBy(fn (AnalysisFinding $f) => $f->requirement_type === 'preferred')
+                ->map(fn (AnalysisFinding $f) => ['skill' => $f->skill_name, 'status' => $f->status])->values()->all(),
+            'avoid' => $prepared->pluck('body')->concat($round->questions->pluck('body'))->map(fn ($b) => Str::limit($b, 500, ''))->take(60)->values()->all(),
+            'used' => $prepared->pluck('about.text')->concat(collect($lastDraft?->content['questions'] ?? [])->pluck('about.text'))
+                ->filter()->unique()->take(60)->values()->all(),
+            'count' => (int) ($generation->content['request']['count'] ?? 5),
+        ];
+    }
+
+    /**
+     * Questions for the bank: only the topic and what the bank already has are sent.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function questionDrafts(AiGeneration $generation): ?array
+    {
+        $asked = $generation->content['request'] ?? null;
+        $org = $generation->organization_id ? Organization::find($generation->organization_id) : null;
+        if (! $asked || ! $org) {
+            return null;
+        }
+        $lastDraft = AiGeneration::where('kind', $generation->kind)
+            ->where('user_id', $generation->user_id)
+            ->where('id', '<', $generation->id)
+            ->where('status', AnalysisStatus::Completed)
+            ->latest('id')
+            ->first();
+
+        return [
+            'topic' => $asked['topic'],
+            'type' => $asked['type'],
+            'level' => $asked['level'],
+            'count' => (int) $asked['count'],
+            'code_language' => $asked['code_language'] ?? null,
+            'avoid' => collect($lastDraft?->content['questions'] ?? [])->pluck('body')
+                ->concat($org->questions()->where('topic', $asked['topic'])->latest('id')->limit(25)->pluck('body'))
+                ->map(fn ($b) => Str::limit((string) $b, 500, ''))->unique()->take(60)->values()->all(),
+        ];
+    }
+
+    /**
+     * The lines of a resume worth asking or writing about. The header (name, contacts) isn't one of these sections.
+     *
+     * @param  Collection<int, array{type: string, text: string|null}>  $sections
+     * @return list<array{text: string, section: string}>
+     */
+    private static function resumeLines(Collection $sections): array
+    {
+        return $sections
+            ->filter(fn (array $s) => in_array($s['type'], self::RESUME_LINE_SECTIONS, true))
+            ->flatMap(fn (array $s) => collect(preg_split('/\R/u', (string) $s['text']))
+                ->map(fn ($line) => trim($line))
+                ->filter(fn ($line) => mb_strlen($line) >= 15)
+                ->map(fn ($line) => ['text' => Str::limit($line, 600, ''), 'section' => $s['type']]))
+            ->take(60)
+            ->values()
+            ->all();
     }
 
     /**

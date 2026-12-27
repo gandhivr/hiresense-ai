@@ -111,6 +111,7 @@ const router = createBrowserRouter([
               { path: '/recruiter/jobs/:id/edit', ...page(recruiter, (m) => m.RecruiterJobFormPage) },
               { path: '/recruiter/jobs/:id/applicants', ...page(recruiter, (m) => m.ApplicantsPage) },
               { path: '/recruiter/applications/:id', ...page(recruiter, (m) => m.ApplicantPage) },
+              { path: '/recruiter/applications/:id/interview/:roundId', ...page(recruiter, (m) => m.PrepareInterviewPage) },
               { path: '/recruiter/questions', ...page(recruiter, (m) => m.QuestionBankPage) },
               { path: '/recruiter/jobs/:id/assessment', ...page(recruiter, (m) => m.JobAssessmentPage) },
               { path: '/recruiter/assessments/:id', ...page(recruiter, (m) => m.AttemptReviewPage) },

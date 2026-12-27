@@ -118,7 +118,15 @@ function RoundStatus({
       )}
       {attempt?.status === 'expired' && <p className="mt-2 text-xs text-slate-500">Not started by {formatDate(attempt.available_until)}.</p>}
 
-      {canInvite && !inviting && (
+      {round.type === 'interview' && !closed && (
+        <Link
+          to={`/recruiter/applications/${applicationId}/interview/${round.id}`}
+          className={`${round.questions === 0 ? btn.primary : btn.secondary} mt-3 w-full px-3 py-1.5`}
+        >
+          {round.prepared > 0 ? `Prepared questions (${round.prepared})` : 'Prepare questions'}
+        </Link>
+      )}
+      {canInvite && !inviting && !(round.type === 'interview' && round.questions === 0) && (
         <button
           className={`${btn.primary} mt-3 w-full px-3 py-1.5`}
           disabled={round.questions === 0}
@@ -192,8 +200,16 @@ function InviteForm({
       }}
     >
       <p className="text-xs text-slate-600">
-        {round.questions} questions in {round.duration_minutes} minutes. The timer starts when the candidate presses Start.
+        {round.questions} {round.questions === 1 ? 'question' : 'questions'} in {round.duration_minutes} minutes
+        {round.type === 'interview' ? ', one at a time' : ''}. The timer starts when the candidate presses Start.
       </p>
+      {round.type === 'interview' && (
+        <p className="text-[11px] text-slate-500">
+          {round.prepared === 0
+            ? 'No questions are prepared for this applicant yet: they only get the ones everyone gets.'
+            : 'They get the prepared questions as they are now. Later changes don’t reach this invitation.'}
+        </p>
+      )}
       {retest && (
         <>
           <label className="block text-xs font-medium text-slate-600">
@@ -209,9 +225,11 @@ function InviteForm({
           </label>
           <p className="text-[11px] text-slate-500">
             Only your team sees the reason. The earlier try is kept.{' '}
-            {round.pool > round.questions
-              ? 'They get questions they haven’t seen first.'
-              : 'They get the same questions, because this round gives everyone all of its questions.'}
+            {round.type === 'interview'
+              ? 'To ask something new, change the prepared questions before you send this.'
+              : round.pool > round.questions
+                ? 'They get questions they haven’t seen first.'
+                : 'They get the same questions, because this round gives everyone all of its questions.'}
           </p>
         </>
       )}

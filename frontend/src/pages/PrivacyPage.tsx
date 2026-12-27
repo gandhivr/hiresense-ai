@@ -65,8 +65,9 @@ export default function PrivacyPage() {
               <strong>Assessments:</strong> your answers and their marks. If a hiring team monitors a test, you’re told before you
               start, and the page also records facts such as leaving it, blocked pasting or the Print Screen key. It never uses your
               camera or microphone, and never keeps what you tried to paste. The hiring team can ask an AI model to suggest marks for
-              written answers and to write notes on a marked test; a person decides every mark. Your name and what the monitoring
-              recorded aren’t sent to the model.
+              written answers and to write notes on a marked test; a person decides every mark. For a written interview, it can ask the
+              model to draft questions from the work, projects and skills in the resume you applied with and from the job; a person
+              chooses every question. Your name, contact details and what the monitoring recorded aren’t sent to the model.
             </li>
             <li>
               <strong>An activity log:</strong> what was done and when, with the IP address and browser, never the content

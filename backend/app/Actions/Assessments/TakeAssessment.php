@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The candidate's side of an assessment: start it, save answers as they go, submit. The timer
+ * The candidate's side of an assessment: start it, save answers as they go, submit. In an
+ * interview round they get one question at a time and can't go back. The timer
  * is the server's: the deadline is fixed when they start, answers after it (and its short
  * grace) are refused, and an attempt whose time has run out is submitted as it stands.
  * The caller has already checked that this candidate may take the attempt.
@@ -45,7 +46,8 @@ final class TakeAssessment
 
             $round = $current->round()->with('questions')->first();
             $pool = $round?->questions ?? collect();
-            if ($pool->isEmpty()) {
+            $prepared = $current->prepared ?? [];
+            if ($pool->isEmpty() && $prepared === []) {
                 throw ValidationException::withMessages(['attempt' => 'This assessment has no questions yet. The hiring team needs to add them first.']);
             }
 
@@ -54,7 +56,8 @@ final class TakeAssessment
             [$again, $fresh] = ($round->shuffle ? $pool->shuffle() : $pool)->partition(fn (AssessmentQuestion $q) => in_array($q->id, $seen, true));
             $drawn = $fresh->concat($again)->take($round->drawCount($pool->count()));
             $drawn = ($round->shuffle ? $drawn->shuffle() : $drawn->sortBy(fn (AssessmentQuestion $q) => $q->pivot->position))->values();
-            $paper = $drawn->map(fn (AssessmentQuestion $q) => $q->toPaperItem($round->shuffle))->all();
+            // The questions everyone gets, then the ones prepared for this applicant.
+            $paper = [...$drawn->map(fn (AssessmentQuestion $q) => $q->toPaperItem($round->shuffle))->all(), ...$prepared];
             $now = now();
 
             $current->forceFill([
@@ -105,6 +108,9 @@ final class TakeAssessment
             }
 
             MonitorAttempt::checkWindow($current, $window);
+            if ($current->isOneAtATime() && $position !== $current->current_position) {
+                throw ValidationException::withMessages(['position' => 'You’re on another question now, so this answer can’t be changed.']);
+            }
 
             $answer = $current->answers()->where('position', $position)->first()
                 ?? FinishAttempt::newAnswer($current, $position);
@@ -112,6 +118,34 @@ final class TakeAssessment
 
             return $answer;
         });
+    }
+
+    /**
+     * Leaves question $position for the next one, for good. Asking twice (a double click, or a
+     * retried request) moves on once.
+     */
+    public function next(AssessmentAttempt $attempt, int $position, User $candidate, ?string $window = null): AssessmentAttempt
+    {
+        if ($attempt->isPastDeadline()) {
+            return $this->finish->handle($attempt, 'time_up', $candidate);
+        }
+
+        DB::transaction(function () use ($attempt, $position, $window) {
+            $current = AssessmentAttempt::whereKey($attempt->id)->lockForUpdate()->firstOrFail();
+            if ($current->status !== AttemptStatus::InProgress || ! $current->isOneAtATime()) {
+                throw ValidationException::withMessages(['answer' => 'This assessment isn’t open for answers.']);
+            }
+            MonitorAttempt::checkWindow($current, $window);
+            if ($position < $current->current_position) {
+                return; // already moved on
+            }
+            if ($position > $current->current_position || $position >= count($current->questions()) - 1) {
+                throw ValidationException::withMessages(['position' => 'There is no next question from here.']);
+            }
+            $current->forceFill(['current_position' => $position + 1])->save();
+        });
+
+        return $attempt->refresh();
     }
 
     /**
@@ -143,6 +177,7 @@ final class TakeAssessment
             ->where('try_number', '<', $attempt->try_number)
             ->get()
             ->flatMap(fn (AssessmentAttempt $a) => array_column($a->questions(), 'question_id'))
+            ->filter() // questions prepared for one applicant aren't from the bank
             ->unique()->values()->all();
     }
 

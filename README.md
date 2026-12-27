@@ -17,7 +17,7 @@ Career and recruitment platform. Candidates see how their resume matches a job, 
   - the quote behind every matched skill;
   - the gaps, and what to do next.
 - Apply with a chosen resume and follow the application through its stages.
-- Take timed assessments a hiring team invites them to: one question at a time on a page without distractions, with answers saved as they go and the rules explained before the timer starts.
+- Take timed assessments a hiring team invites them to: one question at a time on a page without distractions, with answers saved as they go and the rules explained before the timer starts. In a written interview, going on to the next question is final, and the rules say so.
 - Optional AI writing: interview practice aimed at the job and the gaps, and clearer wording for resume lines. A rewrite that changes a number or a skill is removed.
 
 **For recruiters**
@@ -25,6 +25,8 @@ Career and recruitment platform. Candidates see how their resume matches a job, 
 - See applicants in the order they applied, each with the evidence for every skill. HireSense never ranks or rejects anyone.
 - Move applications through Applied, In review, Interview, Offer and Not selected, with notes for the hiring team. An optional AI summary is checked against the evidence.
 - Assess applicants in rounds (for example aptitude, then technical) from the organization's question bank, which can start from 19 hand-checked sample questions. Invite an applicant to a round, with extra time when they ask for it. Choice answers mark themselves; written and code answers are marked by the team against a marking guide. Results never move an application on their own.
+- Prepare a written interview for one applicant: questions about their own resume and the job, written by hand or started from an AI draft. The applicant answers in writing, one question at a time.
+- Draft questions with the optional AI, for an interview or for the question bank. Each draft shows what it is about, and nothing is used until a person has checked and added it. A small local model gets some answer keys wrong, and the page says so.
 - Ask the optional AI for help with marking: it suggests marks for written and code answers, key point by key point, with the candidate's own words quoted. A person accepts or changes every mark. Once a test is marked, it can also write a short summary: where marks were lost, what went well and what to ask next.
 - Allow a retest, with a reason, when something went wrong (for example, the internet stopped). Every try is kept with its own answers and marks, and the new one uses questions the candidate hasn't seen first, if the round has more.
 - Monitor a test: it asks for full screen, blocks copying and pasting, shows the candidate's name across the page, and records things like leaving the page. The team sees these as facts next to the answers. It can't block screenshots or see a phone or another computer.
@@ -185,7 +187,7 @@ cd frontend;   npm test                    # unit and component tests (Vitest)
 cd frontend;   npm run lint; npm run build # lint, type-check, build
 ```
 
-**Browser journeys (Playwright).** They drive the real app through the blueprint's demo scenario: a recruiter posts a job, and a candidate uploads a resume, reads the estimate and applies. The hiring team then reviews and moves the application, sets up an assessment round and invites the candidate, who takes it in full screen; the team reads what the page noticed, marks the written answer, and allows a retest. Another candidate is refused access, and the admin checks the activity log and suspends and reactivates an account. Every account they create is fictional and new on each run, so they add rows to your dev database. Start the whole stack first (all four terminals above, with the demo accounts seeded), then:
+**Browser journeys (Playwright).** They drive the real app through the blueprint's demo scenario: a recruiter posts a job, and a candidate uploads a resume, reads the estimate and applies. The hiring team then reviews and moves the application, sets up an assessment round and invites the candidate, who takes it in full screen; the team reads what the page noticed, marks the written answer, and allows a retest. They also prepare a written interview, which the candidate answers one question at a time. Another candidate is refused access, and the admin checks the activity log and suspends and reactivates an account. Every account they create is fictional and new on each run, so they add rows to your dev database. Start the whole stack first (all four terminals above, with the demo accounts seeded), then:
 
 ```powershell
 cd frontend
@@ -230,7 +232,7 @@ cd backend;    php artisan hiresense:database-doc                               
   | Reports from a monitored test page | 60 a minute |
   | Other changes (including deletions and withdrawals) | 60 a minute |
   | Every request, reads included | 240 a minute |
-- **Activity log:** records who signed in (or failed to), uploaded, analysed, applied, changed a stage, added a note, viewed an applicant's resume, changed a job, used AI writing, changed the question bank or a job's assessment rounds, sent or cancelled an assessment invitation, started or submitted an assessment, marked an answer, and suspended or reactivated an account. It also records password reset requests and resets, password changes, email confirmations, data downloads and account deletions.
+- **Activity log:** records who signed in (or failed to), uploaded, analysed, applied, changed a stage, added a note, viewed an applicant's resume, changed a job, used AI writing, changed the question bank or a job's assessment rounds, prepared an interview, sent or cancelled an assessment invitation, started or submitted an assessment, marked an answer, and suspended or reactivated an account. It also records password reset requests and resets, password changes, email confirmations, data downloads and account deletions.
   - It keeps ids, sizes and lengths, never content: no note text, file names or typed passwords. A failed sign-in doesn't store the email that was typed.
   - Entries can't be edited, and are removed after `AUDIT_RETENTION_DAYS`.
 - **Passwords and email links:**
@@ -257,6 +259,7 @@ cd backend;    php artisan hiresense:database-doc                               
 - Recruiters see applicants in the order they applied, never ranked by score. People move each application through its stages; nothing is accepted or rejected automatically, and every change is logged with who made it.
 - A candidate sees the same estimate and evidence the hiring team sees for their application, but never the team's internal notes.
 - Assessment marks are given by a person or, for choice questions, by an exact match with the right options. The AI can only suggest: its marks don't count until someone on the team accepts them, each one shows the words it is based on, and it isn't given the candidate's name or what monitoring recorded. A small local model is often wrong, usually too strict, and the page says so.
+- AI-drafted questions are only a starting point. A person checks, changes and adds each one, and an interview question keeps a note that it began as a draft. The model gets resume lines and the job, never the candidate's name or contact details, and questions about private life are removed by code.
 - Marks are a record for the hiring team to read with everything else. A pass mark is only a guide shown next to them; nobody is invited, moved on or turned down automatically. Candidates are told the rules before the timer starts, and can ask for extra time.
 - Monitoring a test records facts, not a verdict: nothing is labelled cheating, and marks don't change. Candidates are told what is recorded before they start, and it can be turned off for someone who needs that. No camera or microphone is used, and what someone tried to paste isn't kept.
 - Name, photo, age, gender, address and other protected traits are never used in matching.

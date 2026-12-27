@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Assessments\FinishAttempt;
 use App\Actions\Assessments\ReviewAssessments;
+use App\Enums\RoundType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AttemptReviewResource;
 use App\Models\Application;
@@ -31,6 +32,8 @@ class RecruiterAssessmentController extends Controller
 
         $rounds = $application->jobPosting->rounds()->withCount('questions')->get();
         $attempts = $application->attempts()->with('inviter:id,name', 'round:id,pass_mark')->get();
+        $prepared = $application->preparedQuestions()->get(['id', 'assessment_round_id'])->countBy('assessment_round_id');
+        $preparedFor = fn (AssessmentRound $r) => $r->type === RoundType::Interview ? (int) $prepared->get($r->id, 0) : 0;
 
         return response()->json(['data' => [
             'rounds' => $rounds->map(fn (AssessmentRound $r) => [
@@ -39,7 +42,9 @@ class RecruiterAssessmentController extends Controller
                 'type_label' => $r->type->label(),
                 'title' => $r->title,
                 'duration_minutes' => $r->duration_minutes,
-                'questions' => $r->drawCount($r->questions_count),
+                // What this applicant would get: the round's own questions and those prepared for them.
+                'questions' => $r->drawCount($r->questions_count) + $preparedFor($r),
+                'prepared' => $preparedFor($r),
                 'pool' => $r->questions_count,
                 'pass_mark' => $r->pass_mark,
                 'monitored' => $r->monitored,

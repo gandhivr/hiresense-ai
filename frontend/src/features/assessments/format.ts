@@ -1,4 +1,4 @@
-import type { AnswerValue, AttemptStatus, PaperQuestion, QuestionType, RoundType } from './hooks'
+import type { AnswerValue, AttemptStatus, PaperQuestion, QuestionAbout, QuestionType, RoundType } from './hooks'
 
 export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
   single_choice: 'Single choice',
@@ -18,8 +18,21 @@ export const ROUND_TYPE_LABEL: Record<RoundType, string> = {
 export const ROUND_TYPE_HINT: Record<RoundType, string> = {
   aptitude: 'Reasoning and numbers. Choice questions mark themselves.',
   technical: 'Skills for the job: choice, short answers and code.',
-  interview: 'Written answers, one question at a time, marked by your team.',
+  interview: 'Written answers, one question at a time. You prepare questions for each applicant.',
 }
+
+/** Interview questions are answered in writing. */
+export const INTERVIEW_TYPES: QuestionType[] = ['long_text', 'short_text', 'code']
+
+/** What a prepared question starts from, for the hiring team. */
+export const ABOUT_LABEL: Record<QuestionAbout['kind'], string> = {
+  resume: 'From their resume',
+  gap: 'A skill the job asks for',
+  responsibility: 'A duty of the job',
+}
+
+/** Whole minutes for each question, for the team setting up a timed interview. Null when there are no questions. */
+export const minutesEach = (minutes: number, questions: number) => (questions > 0 ? Math.floor(minutes / questions) : null)
 
 /** The candidate's words for each status. */
 export const CANDIDATE_STATUS: Record<AttemptStatus, string> = {

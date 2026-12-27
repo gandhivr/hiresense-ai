@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Ai\HandleDraft;
+use App\Enums\AiGenerationKind;
 use App\Enums\AuditAction;
 use App\Enums\QuestionType;
 use App\Http\Controllers\Controller;
@@ -52,11 +54,18 @@ class QuestionBankController extends Controller
         ]]);
     }
 
-    public function store(QuestionRequest $request): JsonResponse
+    public function store(QuestionRequest $request, HandleDraft $drafts): JsonResponse
     {
         $org = $this->organization($request);
-        $question = $this->create($org, $request->questionAttributes(), $request->user()->id);
-        Audit::record(AuditAction::QuestionSaved, $question, ['type' => $question->type->value, 'new' => true]);
+        $draft = $request->draftReference();
+        $question = DB::transaction(function () use ($request, $org, $draft, $drafts) {
+            if ($draft !== null) {
+                $drafts->add(...$draft, kind: AiGenerationKind::QuestionDrafts, link: ['organization_id' => $org->id, 'user_id' => $request->user()->id]);
+            }
+
+            return $this->create($org, $request->questionAttributes(), $request->user()->id);
+        });
+        Audit::record(AuditAction::QuestionSaved, $question, ['type' => $question->type->value, 'new' => true, 'ai_drafted' => $draft !== null]);
 
         return (new AssessmentQuestionResource($question->loadCount('rounds')))->response()->setStatusCode(201);
     }

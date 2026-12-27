@@ -8,16 +8,21 @@ from fastapi.responses import JSONResponse
 
 from app.config import Settings, get_settings
 from app.llm import assessments as llm_assessments
+from app.llm import drafts as llm_drafts
 from app.llm import tasks as llm_tasks
 from app.llm.providers import LLMError, LLMProvider, get_provider
 from app.llm.schemas import (
     AssessmentSummaryRequest,
     AssessmentSummaryResponse,
+    InterviewDraftRequest,
+    InterviewDraftResponse,
     InterviewQuestionsRequest,
     InterviewQuestionsResponse,
     LLMStatus,
     MarkAnswerRequest,
     MarkAnswerResponse,
+    QuestionDraftsRequest,
+    QuestionDraftsResponse,
     RecruiterSummaryRequest,
     RecruiterSummaryResponse,
     ResumeSuggestionsRequest,
@@ -55,7 +60,7 @@ if not logger.handlers:  # INFO lines (model call sizes and timings) next to uvi
 
 app = FastAPI(
     title="HireSense AI service",
-    version="0.7.0",
+    version="0.8.0",
     description="Internal service for Laravel: reads resumes and job descriptions and explains how well they match.",
 )
 
@@ -236,6 +241,16 @@ def llm_mark_answer(body: MarkAnswerRequest, provider: Provider) -> MarkAnswerRe
 @internal.post("/llm/assessment-summary", response_model=AssessmentSummaryResponse)
 def llm_assessment_summary(body: AssessmentSummaryRequest, provider: Provider) -> AssessmentSummaryResponse:
     return _llm(provider, lambda p: llm_assessments.assessment_summary(body, p))
+
+
+@internal.post("/llm/draft-interview", response_model=InterviewDraftResponse)
+def llm_draft_interview(body: InterviewDraftRequest, provider: Provider) -> InterviewDraftResponse:
+    return _llm(provider, lambda p: llm_drafts.draft_interview(body, p, get_taxonomy()))
+
+
+@internal.post("/llm/draft-questions", response_model=QuestionDraftsResponse)
+def llm_draft_questions(body: QuestionDraftsRequest, provider: Provider) -> QuestionDraftsResponse:
+    return _llm(provider, lambda p: llm_drafts.draft_questions(body, p))
 
 
 app.include_router(internal)

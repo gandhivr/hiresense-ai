@@ -193,3 +193,65 @@ class AssessmentSummaryResponse(_Model):
     went_well: list[AssessmentNote]
     missed: list[AssessmentNote]  # every question without full marks, written by code
     to_ask: list[str]
+
+
+# -------------------------------------------------------- drafted questions, for a person to approve
+
+
+class InterviewDraftRequest(_Model):
+    job: LLMJob
+    # Experience, project, summary and achievement lines. The resume header (name, contacts) is never sent.
+    lines: list[ResumeLine] = Field(default_factory=list, max_length=60)
+    evidenced_skills: list[str] = Field(default_factory=list, max_length=60)
+    gaps: list[SkillGap] = Field(default_factory=list, max_length=60)
+    avoid: list[str] = Field(default_factory=list, max_length=60)  # questions this applicant already gets
+    used: list[str] = Field(default_factory=list, max_length=60)  # what those are about (DraftBasis.text), so new ones are about something else
+    count: int = Field(default=5, ge=1, le=8)
+
+
+class DraftBasis(_Model):
+    """What a question is about: chosen by code, never written by the model."""
+
+    kind: Literal["resume", "gap", "responsibility"]
+    text: str  # the resume line, the skill or the duty, as it was passed in
+
+
+class DraftedInterviewQuestion(_Model):
+    type: Literal["long_text"]
+    topic: str
+    body: str
+    key_points: list[MarkingPoint]  # a mark each
+    about: DraftBasis
+
+
+class InterviewDraftResponse(_Model):
+    meta: LLMMeta
+    questions: list[DraftedInterviewQuestion]
+
+
+class QuestionDraftsRequest(_Model):
+    topic: str = Field(min_length=2, max_length=80)
+    type: Literal["single_choice", "short_text", "long_text", "code"]
+    level: Literal["basic", "intermediate", "advanced"] = "intermediate"
+    code_language: str | None = Field(default=None, max_length=30)
+    avoid: list[str] = Field(default_factory=list, max_length=60)  # questions already in the bank
+    count: int = Field(default=3, ge=1, le=5)
+
+
+class DraftedQuestion(_Model):
+    type: Literal["single_choice", "short_text", "long_text", "code"]
+    topic: str
+    body: str
+    marks: int
+    options: list[str] | None = None  # choice only, already shuffled
+    correct_option: int | None = None  # index into options
+    key_points: list[MarkingPoint] | None = None  # written and code only
+    code_language: str | None = None
+    reason: str | None = None  # why the model says the right option is right, for the person checking it
+    # Choice only: whether the model picked the same option when it answered without the key. Not proof.
+    checked: Literal["agreed", "disagreed", "not_checked"] | None = None
+
+
+class QuestionDraftsResponse(_Model):
+    meta: LLMMeta
+    questions: list[DraftedQuestion]

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Icon } from '../../components/icons'
 import { EmptyState, ErrorNote, PageHeader, Pagination, Skeleton } from '../../components/ui'
+import BankDrafts from '../../features/assessments/BankDrafts'
 import { AnswerKey } from '../../features/assessments/components'
 import { QUESTION_TYPE_LABEL } from '../../features/assessments/format'
 import {
   useAddSamples,
   useDeleteQuestion,
   useQuestionBank,
+  useSaveQuestion,
   type Question,
   type QuestionType,
 } from '../../features/assessments/hooks'
@@ -22,8 +24,14 @@ export default function QuestionBankPage() {
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const { data, isLoading, error } = useQuestionBank({ type, topic, q: q.trim(), page })
   const samples = useAddSamples()
+  const save = useSaveQuestion()
   const topics = data?.meta.topics ?? []
   const empty = data?.meta.bank_size === 0
+  /** Opens the form for a question, without the last one's errors. */
+  const edit = (id: number | 'new') => {
+    save.reset()
+    setEditing(id)
+  }
 
   return (
     <section className="space-y-6">
@@ -33,14 +41,14 @@ export default function QuestionBankPage() {
         subtitle="Questions your team can use in a job’s assessment rounds. Candidates see the questions, never the answers or the marking guide."
         actions={
           !empty && (
-            <button className={btn.primary} onClick={() => setEditing('new')} disabled={editing === 'new'}>
+            <button className={btn.primary} onClick={() => edit('new')} disabled={editing === 'new'}>
               <Icon name="plus" className="size-4" /> New question
             </button>
           )
         }
       />
 
-      {editing === 'new' && <QuestionEditor topics={topics} onDone={() => setEditing(null)} />}
+      {editing === 'new' && <QuestionEditor save={save} topics={topics} onDone={() => setEditing(null)} />}
 
       {empty && editing !== 'new' && (
         <EmptyState title="Your question bank is empty">
@@ -52,7 +60,7 @@ export default function QuestionBankPage() {
             <button className={btn.primary} onClick={() => samples.mutate()} disabled={samples.isPending}>
               <Icon name="sparkles" className="size-4" /> {samples.isPending ? 'Adding…' : 'Add sample questions'}
             </button>
-            <button className={btn.secondary} onClick={() => setEditing('new')}>
+            <button className={btn.secondary} onClick={() => edit('new')}>
               Write a question
             </button>
           </div>
@@ -61,6 +69,8 @@ export default function QuestionBankPage() {
           </div>
         </EmptyState>
       )}
+
+      {data && <BankDrafts topics={topics} />}
 
       {!empty && (
         <div className="flex flex-wrap items-end gap-3">
@@ -134,10 +144,10 @@ export default function QuestionBankPage() {
         {data?.data.map((question) =>
           editing === question.id ? (
             <li key={question.id}>
-              <QuestionEditor question={question} topics={topics} onDone={() => setEditing(null)} />
+              <QuestionEditor question={question} save={save} topics={topics} onDone={() => setEditing(null)} />
             </li>
           ) : (
-            <QuestionRow key={question.id} question={question} onEdit={() => setEditing(question.id)} />
+            <QuestionRow key={question.id} question={question} onEdit={() => edit(question.id)} />
           ),
         )}
       </ul>

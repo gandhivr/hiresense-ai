@@ -98,6 +98,9 @@ class AttemptReviewResource extends JsonResource
                     'correct_options' => $q['correct_options'],
                     'key_points' => $q['key_points'],
                     'code_language' => $q['code_language'],
+                    // A question prepared for this applicant: what it is about, if an AI drafted it.
+                    'about' => $q['about'] ?? null,
+                    'ai_drafted' => (bool) ($q['ai_drafted'] ?? false),
                     'answer' => [
                         'selected_options' => $a?->selected_options ?? [],
                         'text' => $a?->text ?? '',

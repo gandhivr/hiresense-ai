@@ -16,7 +16,9 @@ use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\JobPostingController;
 use App\Http\Controllers\Api\V1\JobTargetController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
+use App\Http\Controllers\Api\V1\PreparedQuestionController;
 use App\Http\Controllers\Api\V1\QuestionBankController;
+use App\Http\Controllers\Api\V1\QuestionDraftController;
 use App\Http\Controllers\Api\V1\RecruiterApplicationController;
 use App\Http\Controllers\Api\V1\RecruiterAssessmentController;
 use App\Http\Controllers\Api\V1\RecruiterJobController;
@@ -123,6 +125,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::put('assessments/{attempt}/answers/{position}', [AssessmentController::class, 'saveAnswer'])->whereNumber(['attempt', 'position'])->middleware('throttle:answers');
             Route::post('assessments/{attempt}/open', [AssessmentController::class, 'open'])->whereNumber('attempt')->middleware('throttle:monitoring');
             Route::post('assessments/{attempt}/events', [AssessmentController::class, 'events'])->whereNumber('attempt')->middleware('throttle:monitoring');
+            // The interview round gives one question at a time.
+            Route::post('assessments/{attempt}/next', [AssessmentController::class, 'next'])->whereNumber('attempt')->middleware('throttle:answers');
             Route::post('assessments/{attempt}/submit', [AssessmentController::class, 'submit'])->whereNumber('attempt')->middleware('throttle:writes');
         });
 
@@ -154,14 +158,22 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('recruiter/applications/{application}/summary', [AiGenerationController::class, 'storeSummary'])->whereNumber('application')->middleware('throttle:ai');
 
             // AI help with a submitted assessment (Phase 10c): suggested marks, and notes on how it went.
-        Route::post('recruiter/assessments/{attempt}/suggest-marks', [AssessmentAiController::class, 'suggestMarks'])->whereNumber('attempt')->middleware('throttle:ai');
-        Route::post('recruiter/assessments/{attempt}/summary', [AssessmentAiController::class, 'summary'])->whereNumber('attempt')->middleware('throttle:ai');
+            Route::post('recruiter/assessments/{attempt}/suggest-marks', [AssessmentAiController::class, 'suggestMarks'])->whereNumber('attempt')->middleware('throttle:ai');
+            Route::post('recruiter/assessments/{attempt}/summary', [AssessmentAiController::class, 'summary'])->whereNumber('attempt')->middleware('throttle:ai');
 
-        // Assessments (Phase 10): the question bank, a job's rounds, invitations and marking.
+            // Drafted questions (Phase 10d), for the bank or for one applicant's interview. A person adds each one.
+            Route::get('recruiter/questions/drafts', [QuestionDraftController::class, 'latest']);
+            Route::post('recruiter/questions/drafts', [QuestionDraftController::class, 'storeForBank'])->middleware('throttle:ai');
+            Route::post('recruiter/applications/{application}/rounds/{round}/drafts', [QuestionDraftController::class, 'storeForInterview'])
+                ->whereNumber(['application', 'round'])->middleware('throttle:ai');
+            Route::patch('recruiter/drafts/{generation}', [QuestionDraftController::class, 'update'])->whereNumber('generation')->middleware('throttle:writes');
+
+            // Assessments (Phase 10): the question bank, a job's rounds, invitations and marking.
             Route::get('recruiter/questions', [QuestionBankController::class, 'index']);
             Route::get('recruiter/jobs/{job}/rounds', [AssessmentRoundController::class, 'index'])->whereNumber('job');
             Route::get('recruiter/applications/{application}/assessments', [RecruiterAssessmentController::class, 'forApplication'])->whereNumber('application');
             Route::get('recruiter/assessments/{attempt}', [RecruiterAssessmentController::class, 'show'])->whereNumber('attempt');
+            Route::get('recruiter/applications/{application}/rounds/{round}/questions', [PreparedQuestionController::class, 'index'])->whereNumber(['application', 'round']);
             Route::middleware('throttle:writes')->group(function () {
                 Route::post('recruiter/questions', [QuestionBankController::class, 'store']);
                 Route::post('recruiter/questions/samples', [QuestionBankController::class, 'samples']);
@@ -171,6 +183,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 Route::put('recruiter/jobs/{job}/rounds/order', [AssessmentRoundController::class, 'reorder'])->whereNumber('job');
                 Route::put('recruiter/rounds/{round}', [AssessmentRoundController::class, 'update'])->whereNumber('round');
                 Route::delete('recruiter/rounds/{round}', [AssessmentRoundController::class, 'destroy'])->whereNumber('round');
+                Route::post('recruiter/applications/{application}/rounds/{round}/questions', [PreparedQuestionController::class, 'store'])->whereNumber(['application', 'round']);
+                Route::put('recruiter/applications/{application}/rounds/{round}/questions/order', [PreparedQuestionController::class, 'reorder'])->whereNumber(['application', 'round']);
+                Route::put('recruiter/prepared-questions/{question}', [PreparedQuestionController::class, 'update'])->whereNumber('question');
+                Route::delete('recruiter/prepared-questions/{question}', [PreparedQuestionController::class, 'destroy'])->whereNumber('question');
                 Route::post('recruiter/applications/{application}/assessments', [RecruiterAssessmentController::class, 'invite'])->whereNumber('application');
                 Route::delete('recruiter/assessments/{attempt}', [RecruiterAssessmentController::class, 'cancel'])->whereNumber('attempt');
                 Route::put('recruiter/assessments/{attempt}/answers/{position}/marks', [RecruiterAssessmentController::class, 'mark'])->whereNumber(['attempt', 'position']);

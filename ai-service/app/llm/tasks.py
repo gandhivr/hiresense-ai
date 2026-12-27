@@ -1,4 +1,5 @@
-"""The first three language-model tasks (the two for assessments are in assessments.py), with their prompts and the checks their answers must pass.
+"""The first three language-model tasks, with their prompts and the checks their answers must pass.
+(Marking and test notes are in assessments.py; drafted questions are in drafts.py.)
 
 Grounding: facts are passed in with ids (L1 for a resume line, Q1 for a quote, R1 for a
 responsibility). The JSON schema only allows those ids, so the model can point at evidence but
@@ -44,6 +45,9 @@ PROMPT_VERSIONS = {
     # These two live in assessments.py.
     "answer_marks": "mark-1",
     "assessment_summary": "notes-1",
+    # And these two in drafts.py.
+    "interview_draft": "draft-1",
+    "question_drafts": "bank-1",
 }
 
 SYSTEM = """You write short, practical text for HireSense, a careers platform.

@@ -91,7 +91,19 @@ export default function AssessmentIntroPage() {
               The timer starts when you press Start and keeps running if you close the page. Allow {a.round.minutes} minutes without
               interruptions.
             </Rule>
-            <Rule icon="check">Answers save as you go. You can move between questions and change them until you submit.</Rule>
+            {a.one_at_a_time ? (
+              <>
+                <Rule icon="check">
+                  You see one question at a time. Answers save as you type. Once you go to the next question, you can’t go back.
+                </Rule>
+                <Rule icon="file">
+                  Some questions may be about your resume or this job. An AI model may have helped to write them; a person on the hiring
+                  team chose each one.
+                </Rule>
+              </>
+            ) : (
+              <Rule icon="check">Answers save as you go. You can move between questions and change them until you submit.</Rule>
+            )}
             <Rule icon="lock">When time runs out, the answers you’ve saved are submitted for you.</Rule>
             <Rule icon="info">
               A person on the hiring team marks your written answers. An AI model may suggest marks to them, but it never decides, and it isn’t
@@ -135,7 +147,7 @@ function Big({ value, unit }: { value: string; unit: string }) {
   )
 }
 
-function Rule({ icon, children }: { icon: 'history' | 'check' | 'lock' | 'userCheck' | 'shield' | 'eyeOff' | 'info'; children: ReactNode }) {
+function Rule({ icon, children }: { icon: 'history' | 'check' | 'file' | 'lock' | 'userCheck' | 'shield' | 'eyeOff' | 'info'; children: ReactNode }) {
   return (
     <li className="flex gap-3">
       <Icon name={icon} className="mt-0.5 size-4 shrink-0 text-brand-500" />

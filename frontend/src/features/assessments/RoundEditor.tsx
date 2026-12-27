@@ -40,8 +40,11 @@ export default function RoundEditor({ jobId, round, onDone }: { jobId: number; r
   const changeType = (t: RoundType) => {
     setType(t)
     if (titleIsDefault) setTitle(DEFAULT_TITLE[t])
-    if (!round) setMinutes(String(DEFAULT_MINUTES[t]))
+    if (round) return
+    setMinutes(String(DEFAULT_MINUTES[t]))
+    setShuffle(t !== 'interview') // an interview usually has an order
   }
+  const interview = type === 'interview'
 
   const toggle = (id: number) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
   const allShownPicked = shown.length > 0 && shown.every((q) => selected.includes(q.id))
@@ -182,12 +185,17 @@ export default function RoundEditor({ jobId, round, onDone }: { jobId: number; r
 
       <fieldset>
         <legend className="text-sm font-medium text-slate-700">
-          Questions{' '}
+          {interview ? 'Questions to ask everyone (optional)' : 'Questions'}{' '}
           <span className="font-normal text-slate-500">
             · {selected.length} chosen, {pickedMarks} marks
             {count && selected.length > 0 ? `; each candidate gets ${draw}` : ''}
           </span>
         </legend>
+        {interview && (
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            You prepare the questions about each applicant on their own page, before you invite them. Questions you tick here come first.
+          </p>
+        )}
         {/* Fixed-width wrappers: the shared input style is full width. */}
         <div className="mb-3 mt-2 flex flex-wrap gap-2">
           <div className="w-44">
@@ -214,10 +222,16 @@ export default function RoundEditor({ jobId, round, onDone }: { jobId: number; r
         {bank.data && questions.length === 0 ? (
           <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
             Your question bank is empty.{' '}
-            <Link to="/recruiter/questions" className={btn.link}>
-              Add questions first
-            </Link>
-            , then come back.
+            {interview ? (
+              'You can save this round without questions and prepare them for each applicant.'
+            ) : (
+              <>
+                <Link to="/recruiter/questions" className={btn.link}>
+                  Add questions first
+                </Link>
+                , then come back.
+              </>
+            )}
           </p>
         ) : (
           <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-200">

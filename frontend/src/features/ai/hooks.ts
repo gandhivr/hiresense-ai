@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, del, patch, post, type Paginated } from '../../lib/api'
 import type { AnalysisStatus } from '../analyses/hooks'
+import type { KeyPoint, QuestionAbout, QuestionType } from '../assessments/hooks'
 import type { Evidence } from '../resumes/hooks'
 
 /** Whether AI writing is switched on (AI_LLM_PROVIDER) and its model answers right now. */
@@ -14,7 +15,14 @@ export interface AiStatus {
   runs_locally: boolean
 }
 
-export type AiKind = 'interview_questions' | 'resume_suggestions' | 'recruiter_summary' | 'answer_marks' | 'assessment_summary'
+export type AiKind =
+  | 'interview_questions'
+  | 'resume_suggestions'
+  | 'recruiter_summary'
+  | 'answer_marks'
+  | 'assessment_summary'
+  | 'interview_draft'
+  | 'question_drafts'
 export type QuestionCategory = 'technical' | 'behavioural' | 'scenario'
 
 export interface InterviewQuestion {
@@ -76,6 +84,37 @@ export interface AssessmentNotes {
   marks_awarded: number | null
 }
 
+export type DraftLevel = 'basic' | 'intermediate' | 'advanced'
+
+/** What the team asked for: a topic for the bank, or only a number of questions for an interview. */
+export interface DraftRequest {
+  count: number
+  topic?: string
+  type?: QuestionType
+  level?: DraftLevel
+  code_language?: string | null
+}
+
+/** A question the model drafted. It reaches nobody until a person adds it. */
+export interface DraftedQuestion {
+  index: number
+  state: 'new' | 'added' | 'dismissed'
+  type: QuestionType
+  topic: string | null
+  body: string
+  marks: number
+  options: string[]
+  /** Positions in `options`. */
+  correct: number[]
+  key_points: KeyPoint[]
+  code_language: string | null
+  about: QuestionAbout | null
+  /** The model's reason for its answer to a choice question. */
+  reason: string | null
+  /** Whether the model, asked again without the key, chose the same option. Agreement is not proof. */
+  checked: 'agreed' | 'disagreed' | 'not_checked' | null
+}
+
 /** One piece of AI-written text, stored with the model and prompt version that wrote it. */
 export interface AiGeneration {
   id: number
@@ -97,6 +136,7 @@ export interface AiGeneration {
   /** Grows while it runs: one item per answer. */
   mark_suggestions?: { total: number; items: MarkSuggestion[] }
   assessment_summary?: AssessmentNotes
+  drafts?: { request: DraftRequest; questions: DraftedQuestion[] }
   /** Items the model wrote that failed the fact checks, so they were left out. */
   dropped?: number
 }
@@ -115,7 +155,9 @@ export function aiErrorMessage(error: unknown): string | null {
   if (!error) return null
   if (error instanceof ApiError) {
     if (error.status === 429) return error.message
-    return ['ai', 'analysis', 'application', 'assessment'].map((f) => error.messagesFor(f)[0]).find(Boolean) ?? error.message
+    return (
+      ['ai', 'analysis', 'application', 'assessment', 'topic', 'count'].map((f) => error.messagesFor(f)[0]).find(Boolean) ?? error.message
+    )
   }
   return 'Something went wrong. Please try again.'
 }
@@ -168,6 +210,8 @@ type NewWriting =
   | { kind: 'interview_questions' | 'resume_suggestions'; analysisId: number }
   | { kind: 'recruiter_summary'; applicationId: number }
   | { kind: 'answer_marks' | 'assessment_summary'; attemptId: number }
+  | { kind: 'interview_draft'; applicationId: number; roundId: number; request: DraftRequest }
+  | { kind: 'question_drafts'; request: DraftRequest }
 
 function writingPath(input: NewWriting): string {
   switch (input.kind) {
@@ -181,6 +225,10 @@ function writingPath(input: NewWriting): string {
       return `/recruiter/assessments/${input.attemptId}/suggest-marks`
     case 'assessment_summary':
       return `/recruiter/assessments/${input.attemptId}/summary`
+    case 'interview_draft':
+      return `/recruiter/applications/${input.applicationId}/rounds/${input.roundId}/drafts`
+    case 'question_drafts':
+      return '/recruiter/questions/drafts'
   }
 }
 
@@ -188,7 +236,8 @@ function writingPath(input: NewWriting): string {
 export function useCreateGeneration() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: NewWriting) => post<{ data: AiGeneration }>(writingPath(input)).then((r) => r.data),
+    mutationFn: (input: NewWriting) =>
+      post<{ data: AiGeneration }>(writingPath(input), 'request' in input ? input.request : undefined).then((r) => r.data),
     onSuccess: (generation) => {
       qc.setQueryData([...KEY, 'generation', generation.id], generation)
       qc.invalidateQueries({ queryKey: KEY })
@@ -228,6 +277,25 @@ export function useDismissSuggestions() {
         (d) => (d && d.suggestions?.id === generation.id ? { ...d, suggestions: generation } : d),
       )
     },
+  })
+}
+
+/** This recruiter's latest drafts for the question bank, or null. */
+export function useBankDrafts(enabled: boolean) {
+  return useQuery({
+    queryKey: [...KEY, 'bank-drafts'],
+    queryFn: () => api<{ data: AiGeneration | null }>('/recruiter/questions/drafts').then((r) => r.data),
+    enabled,
+  })
+}
+
+/** Put a drafted question aside, or bring it back. */
+export function useDismissDraft(generationId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { index: number; dismissed: boolean }) =>
+      patch<{ data: AiGeneration }>(`/recruiter/drafts/${generationId}`, input).then((r) => r.data),
+    onSuccess: (generation) => qc.setQueryData([...KEY, 'generation', generationId], generation),
   })
 }
 

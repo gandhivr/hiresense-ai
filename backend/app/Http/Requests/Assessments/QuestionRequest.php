@@ -25,7 +25,21 @@ class QuestionRequest extends FormRequest
 
     public function rules(): array
     {
-        return self::fieldRules();
+        return self::fieldRules() + [
+            // Set when the question started as an AI draft, so that draft is marked as added.
+            'draft_id' => ['nullable', 'integer', 'required_with:draft_index'],
+            'draft_index' => ['nullable', 'integer', 'min:0', 'max:20', 'required_with:draft_id'],
+        ];
+    }
+
+    /** @return array{generationId: int, index: int}|null the AI draft this question came from */
+    public function draftReference(): ?array
+    {
+        $data = $this->validated();
+
+        return isset($data['draft_id'], $data['draft_index'])
+            ? ['generationId' => (int) $data['draft_id'], 'index' => (int) $data['draft_index']]
+            : null;
     }
 
     public function after(): array

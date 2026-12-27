@@ -76,6 +76,23 @@ class AiGenerationResource extends JsonResource
                 'to_ask' => $content['to_ask'] ?? [],
                 'marks_awarded' => $content['marks_awarded'] ?? null,
             ]),
+            // Questions to review, in the shape the question form takes. None is used until a person adds it.
+            'drafts' => $this->when($this->kind->isDraft(), fn () => [
+                'request' => $content['request'] ?? null,
+                'questions' => collect($content['questions'] ?? [])->map(fn ($q, $i) => [
+                    ...$q,
+                    // Always lists: a written question has no options, and a choice question no key points.
+                    'options' => $q['options'] ?? [],
+                    'correct' => $q['correct'] ?? [],
+                    'key_points' => $q['key_points'] ?? [],
+                    'index' => $i,
+                    'state' => match (true) {
+                        in_array($i, $content['added'] ?? [], true) => 'added',
+                        in_array($i, $dismissed, true) => 'dismissed',
+                        default => 'new',
+                    },
+                ])->values(),
+            ]),
             // Items the model wrote that failed the fact checks and were left out.
             'dropped' => $this->when($done && ! in_array($this->kind, [AiGenerationKind::InterviewQuestions, AiGenerationKind::AnswerMarks], true), fn () => (int) ($content['dropped'] ?? 0)),
         ];

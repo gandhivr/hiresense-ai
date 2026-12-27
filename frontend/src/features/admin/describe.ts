@@ -36,6 +36,8 @@ const AI_KIND: Record<string, string> = {
   recruiter_summary: 'Evidence summary',
   answer_marks: 'Suggested marks',
   assessment_summary: 'Test summary',
+  interview_draft: 'Drafted interview questions',
+  question_drafts: 'Drafted bank questions',
 }
 
 const SUBJECT: Record<string, string> = {
@@ -48,7 +50,10 @@ const SUBJECT: Record<string, string> = {
   assessment_question: 'Question',
   assessment_round: 'Assessment round',
   assessment_attempt: 'Assessment',
+  prepared_question: 'Interview question',
 }
+
+const CHANGE: Record<string, string> = { added: 'Added', edited: 'Edited', removed: 'Removed' }
 
 const STAGES = new Set<string>(['applied', 'reviewing', 'interview', 'offer', 'rejected', 'withdrawn'])
 const stage = (s: unknown) => (typeof s === 'string' && STAGES.has(s) ? stageLabel(s as Stage, 'team') : String(s))
@@ -90,6 +95,8 @@ export function detailChips(properties: AuditEntry['properties']): string[] {
   if (typeof p.answered === 'number' && typeof p.questions === 'number') chips.push(`${p.answered} of ${p.questions} answered`)
   if (typeof p.question === 'number' && typeof p.marks === 'number') chips.push(`Question ${p.question}: ${p.marks} marks`)
   if (typeof p.extra_minutes === 'number' && p.extra_minutes > 0) chips.push(`${p.extra_minutes} extra minutes`)
+  if (typeof p.change === 'string') chips.push(CHANGE[p.change] ?? p.change)
+  if (p.ai_drafted === true) chips.push('Drafted with AI')
   if (typeof p.samples === 'number') chips.push(`${p.samples} sample questions`)
   return chips
 }

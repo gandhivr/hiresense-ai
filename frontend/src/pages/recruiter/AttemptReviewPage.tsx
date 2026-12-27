@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui'
 import type { MarkSuggestion } from '../../features/ai/hooks'
 import { AssessmentNotesCard, MarkingHelp, SuggestedMark } from '../../features/assessments/AiMarking'
-import { AnswerKey, AttemptStatusChip } from '../../features/assessments/components'
+import { AnswerKey, AttemptStatusChip, QuestionBasis } from '../../features/assessments/components'
 import { formatMarks, isChoice, QUESTION_TYPE_LABEL } from '../../features/assessments/format'
 import MonitoringReport from '../../features/assessments/MonitoringReport'
 import { useAttemptReview, useMarkAnswer, type AttemptReview, type ReviewedQuestion } from '../../features/assessments/hooks'
@@ -184,6 +184,7 @@ function AnswerCard({ attemptId, question: q, suggestion }: { attemptId: number;
             {q.topic ? ` · ${q.topic}` : ''}
           </p>
           <p className="mt-2 whitespace-pre-line text-[15px] text-ink-900">{q.body}</p>
+          <QuestionBasis about={q.about} aiDrafted={q.ai_drafted} />
         </div>
         <MarkControl key={`${q.answer.marks_awarded}`} attemptId={attemptId} question={q} />
       </div>

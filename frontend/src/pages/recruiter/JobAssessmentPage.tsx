@@ -70,7 +70,7 @@ export default function JobAssessmentPage() {
       {rounds && list.length === 0 && editing !== 'new' && (
         <EmptyState title="No rounds yet">
           <p className="mx-auto max-w-md">
-            Add the first round. Each one is a timed set of questions from your question bank.
+            Add the first round. Each one is a timed set of questions, from your question bank or prepared for each applicant.
           </p>
           <button className={`${btn.primary} mt-4`} onClick={() => setEditing('new')}>
             <Icon name="plus" className="size-4" /> Add a round
@@ -165,12 +165,15 @@ function RoundRow({
           </div>
           <div>
             <dt className="sr-only">Questions</dt>
-            <dd className={pool.questions === 0 ? 'font-medium text-amber-700' : ''}>
+            <dd className={pool.questions === 0 && r.type !== 'interview' ? 'font-medium text-amber-700' : ''}>
               {pool.questions === 0
-                ? 'No questions yet'
+                ? r.type === 'interview'
+                  ? 'Questions prepared for each applicant'
+                  : 'No questions yet'
                 : pool.draw < pool.questions
                   ? `${pool.draw} of ${pool.questions} questions per candidate`
                   : `${pool.questions} ${pool.questions === 1 ? 'question' : 'questions'}, ${pool.marks} marks`}
+              {pool.questions > 0 && r.type === 'interview' && ', plus those prepared for each applicant'}
             </dd>
           </div>
           {r.shuffle && <dd>Shuffled</dd>}

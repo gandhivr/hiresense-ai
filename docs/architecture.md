@@ -118,7 +118,7 @@ The overview the hiring team reads is computed from the analysis, not written by
 
 | Decision | Why |
 |---|---|
-| **Matching is deterministic code**, the language model optional | Testable (157 Python tests, a labelled evaluation set), free to run, works offline, and the demo can't break because an API is down |
+| **Matching is deterministic code**, the language model optional | Testable (207 Python tests, a labelled evaluation set), free to run, works offline, and the demo can't break because an API is down |
 | **One skill taxonomy** (`ai-service/data/skills.json`, 284 skills, 650+ spellings) read by both Python and Laravel | Matching quality depends on it more than on any model; one file means one truth |
 | **Estimates, never verdicts.** No ranking, no automatic rejection | A score is a reading aid with its evidence. People decide, and every stage change records who made it |
 | **Sanctum SPA cookies**, not tokens in `localStorage` | An XSS bug can't steal a session it can't read; CSRF is handled by Sanctum |

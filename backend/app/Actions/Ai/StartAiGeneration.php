@@ -23,7 +23,7 @@ final class StartAiGeneration
     public function __construct(private AiFeatures $features) {}
 
     /**
-     * @param  array<string, int>  $link  the analysis, resume, application or assessment it is about
+     * @param  array<string, int>  $link  the analysis, resume, application, assessment or organization it is about
      * @param  array<string, mixed>|null  $content  what the job starts from, for writing done in steps
      */
     public function handle(User $user, AiGenerationKind $kind, array $link, ?string $jobTitle, ?array $content = null): AiGeneration
@@ -40,7 +40,7 @@ final class StartAiGeneration
             ->where('kind', $kind)
             ->whereIn('status', [AnalysisStatus::Queued, AnalysisStatus::Running])
             ->where($link)
-            ->when($kind->forCandidate(), fn ($q) => $q->where('user_id', $user->id))
+            ->when($kind->isPersonal(), fn ($q) => $q->where('user_id', $user->id))
             ->first();
         if ($pending) {
             return $pending;

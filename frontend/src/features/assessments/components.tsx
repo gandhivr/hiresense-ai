@@ -1,6 +1,6 @@
 import { Icon } from '../../components/icons'
-import { CANDIDATE_STATUS, formatMarks, isChoice, STATUS_TONE, TEAM_STATUS } from './format'
-import type { AttemptStatus, Question } from './hooks'
+import { ABOUT_LABEL, CANDIDATE_STATUS, formatMarks, isChoice, STATUS_TONE, TEAM_STATUS } from './format'
+import type { AttemptStatus, Question, QuestionAbout } from './hooks'
 
 export function AttemptStatusChip({ status, viewer }: { status: AttemptStatus; viewer: 'candidate' | 'team' }) {
   return (
@@ -11,6 +11,23 @@ export function AttemptStatusChip({ status, viewer }: { status: AttemptStatus; v
       />
       {(viewer === 'candidate' ? CANDIDATE_STATUS : TEAM_STATUS)[status]}
     </span>
+  )
+}
+
+/** What a question for one applicant starts from, and whether AI drafted it. For the hiring team only. */
+export function QuestionBasis({ about, aiDrafted }: { about?: QuestionAbout | null; aiDrafted?: boolean }) {
+  if (!about && !aiDrafted) return null
+  return (
+    <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+      {about && (
+        <>
+          <span className="font-semibold text-slate-600">{ABOUT_LABEL[about.kind]}:</span>{' '}
+          {about.kind === 'resume' ? `“${about.text}”` : about.text}
+        </>
+      )}
+      {about && aiDrafted && ' · '}
+      {aiDrafted && 'Drafted with AI, checked by your team'}
+    </p>
   )
 }
 

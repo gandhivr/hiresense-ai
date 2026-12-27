@@ -21,6 +21,11 @@ describe('detailChips', () => {
     expect(detailChips({ size_kb: 3 })).toEqual(['3 KB'])
   })
 
+  it('says how a prepared interview question changed', () => {
+    expect(detailChips({ application_id: 3, change: 'added', ai_drafted: true })).toEqual(['Application #3', 'Added', 'Drafted with AI'])
+    expect(detailChips({ change: 'removed', ai_drafted: false })).toEqual(['Removed'])
+  })
+
   it('says when a password link was not sent because it was asked for again too soon', () => {
     expect(detailChips({ reason: 'throttled' })).toEqual(['Asked again too soon; no email sent'])
   })

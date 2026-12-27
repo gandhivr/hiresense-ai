@@ -70,6 +70,12 @@ class Application extends Model
         return $this->hasMany(AssessmentAttempt::class)->orderBy('id');
     }
 
+    /** The questions the hiring team prepared for this applicant's interview rounds, in order. */
+    public function preparedQuestions(): HasMany
+    {
+        return $this->hasMany(PreparedQuestion::class)->orderBy('position')->orderBy('id');
+    }
+
     /** Records a stage change (or the first stage, when $from is null) in the timeline. */
     public function recordStage(?ApplicationStage $from, ApplicationStage $to, ?User $actor): void
     {

@@ -5,9 +5,11 @@ namespace App\Actions\Assessments;
 use App\Enums\ApplicationStage;
 use App\Enums\AttemptStatus;
 use App\Enums\AuditAction;
+use App\Enums\RoundType;
 use App\Models\Application;
 use App\Models\AssessmentAttempt;
 use App\Models\AssessmentRound;
+use App\Models\PreparedQuestion;
 use App\Models\User;
 use App\Notifications\AssessmentInvitationNotification;
 use App\Services\Audit\Audit;
@@ -44,13 +46,19 @@ final class ReviewAssessments
         if ($application->stage === ApplicationStage::Rejected) {
             throw ValidationException::withMessages(['round_id' => 'This application is marked Not selected. Move it to another stage first.']);
         }
-        $poolSize = $round->questions()->count();
-        if ($poolSize === 0) {
-            throw ValidationException::withMessages(['round_id' => 'Add questions to this round before inviting anyone.']);
+        $interview = $round->type === RoundType::Interview;
+        $prepared = $interview
+            ? $application->preparedQuestions()->where('assessment_round_id', $round->id)->get()->map(fn (PreparedQuestion $q) => $q->toPaperItem())->all()
+            : [];
+        $questionCount = $round->drawCount($round->questions()->count()) + count($prepared);
+        if ($questionCount === 0) {
+            throw ValidationException::withMessages(['round_id' => $interview
+                ? 'Prepare questions for this applicant first, or add questions to the round.'
+                : 'Add questions to this round before inviting anyone.']);
         }
 
         // The application is locked, so two people inviting at once can't both add a try.
-        $attempt = DB::transaction(function () use ($application, $round, $days, $extraMinutes, $actor, $monitored, $retestReason) {
+        $attempt = DB::transaction(function () use ($application, $round, $days, $extraMinutes, $actor, $monitored, $retestReason, $interview, $prepared) {
             Application::whereKey($application->id)->lockForUpdate()->firstOrFail();
             $latest = $application->attempts()->where('assessment_round_id', $round->id)->reorder('try_number', 'desc')->first();
 
@@ -82,18 +90,22 @@ final class ReviewAssessments
                 'extra_minutes' => $extraMinutes,
                 'monitored' => $monitored,
                 'available_until' => now()->addDays($days),
+                // Copied, so changing the prepared list later doesn't change a sent invitation.
+                'prepared' => $prepared === [] ? null : $prepared,
+                'current_position' => $interview ? 0 : null,
             ])->save();
 
             return $attempt;
         });
 
-        $application->candidate?->notify(new AssessmentInvitationNotification($attempt, $round->drawCount($poolSize)));
+        $application->candidate?->notify(new AssessmentInvitationNotification($attempt, $questionCount));
         Audit::record(AuditAction::AssessmentInvited, $attempt, [
             'application_id' => $application->id,
             'round_type' => $round->type->value,
             'days' => $days,
             'extra_minutes' => $extraMinutes,
             'monitored' => $monitored,
+            'prepared' => count($prepared),
             'try' => $attempt->try_number,
         ], $actor);
 

@@ -27,7 +27,7 @@ const admin = { email: process.env.E2E_ADMIN_EMAIL ?? 'admin@hiresense.test', pa
 const JOB_TITLE = `Python Developer (E2E ${RUN})`
 
 /** Shared between the steps below, which run in order. */
-const state = { jobId: 0, resumeId: 0, applicationId: 0, attemptId: 0 }
+const state = { jobId: 0, resumeId: 0, applicationId: 0, attemptId: 0, interviewId: 0 }
 const pages: Record<'recruiter' | 'candidate' | 'admin', Page | null> = { recruiter: null, candidate: null, admin: null }
 const contexts: BrowserContext[] = []
 const crashes: string[] = []
@@ -346,6 +346,83 @@ test.describe.serial('HireSense journeys', () => {
     await expect(rounds.getByRole('list', { name: 'Earlier tries' })).toHaveCount(0)
   })
 
+  test('the hiring team prepares an interview, and the candidate answers one question at a time', async () => {
+    const team = pages.recruiter!
+    await team.goto(`/recruiter/jobs/${state.jobId}/assessment`)
+    await team.getByRole('button', { name: 'Add a round' }).first().click()
+    const form = team.getByRole('form', { name: 'New round' })
+    await form.getByText('Interview', { exact: true }).click()
+    await expect(form.getByLabel('Title')).toHaveValue('Written interview')
+    await form.getByRole('checkbox', { name: /^Monitor the test/ }).uncheck()
+    await form.getByRole('button', { name: 'Add round' }).click()
+    await expect(team.getByText('Questions prepared for each applicant')).toBeVisible()
+
+    // Two questions for this applicant, by hand: the page works without a language model.
+    await team.goto(`/recruiter/applications/${state.applicationId}`)
+    const rounds = team.getByRole('region', { name: 'Assessments' })
+    await rounds.getByRole('link', { name: 'Prepare questions' }).click()
+    await expect(team.getByRole('heading', { name: `Questions for ${candidate.name}` })).toBeVisible()
+    const FIRST = 'How did you test your Django project?'
+    const SECOND = 'What would you check first when an API is slow?'
+    const prepared = team.getByRole('list', { name: 'Prepared questions' })
+    for (const body of [SECOND, FIRST]) {
+      await team.getByRole('button', { name: 'Write a question' }).click()
+      const editor = team.getByRole('form', { name: 'New question' })
+      await editor.getByLabel('Question', { exact: true }).fill(body)
+      await editor.getByRole('button', { name: '+ Add a key point' }).click()
+      await editor.getByLabel('Key point 1', { exact: true }).fill(`Guide for the team ${RUN}`)
+      await editor.getByRole('button', { name: 'Add question' }).click()
+      await expect(prepared.getByText(body)).toBeVisible()
+    }
+    await team.getByRole('button', { name: 'Move question 2 earlier' }).click()
+    await expect(prepared.getByRole('listitem').first()).toContainText(FIRST)
+
+    await team.getByRole('link', { name: 'Back to applicant' }).click()
+    await expect(rounds.getByRole('link', { name: 'Prepared questions (2)' })).toBeVisible()
+    await rounds.getByRole('button', { name: 'Invite', exact: true }).click()
+    await expect(rounds.getByText('2 questions in 30 minutes, one at a time.', { exact: false })).toBeVisible()
+    await rounds.getByRole('button', { name: 'Send invitation' }).click()
+    await expect(rounds.getByText('Invited', { exact: true })).toBeVisible()
+
+    const page = pages.candidate!
+    await page.goto('/candidate/assessments')
+    await page.getByRole('link', { name: 'Read and start' }).click()
+    await expect(page.getByText('Once you go to the next question, you can’t go back.', { exact: false })).toBeVisible()
+    state.interviewId = Number(new URL(page.url()).pathname.split('/').pop())
+    page.once('dialog', (d) => void d.accept())
+    await page.getByRole('button', { name: 'Start: 30 minutes' }).click()
+
+    // Only the first question has been sent to the browser, and never the guide.
+    await expect(page.getByRole('heading', { name: FIRST })).toBeVisible()
+    const paper = await page.evaluate(async (id) => (await fetch(`/api/v1/assessments/${id}`)).text(), state.interviewId)
+    expect(paper).toContain(FIRST)
+    expect(paper).not.toContain(SECOND)
+    expect(paper).not.toContain(`Guide for the team ${RUN}`)
+    await expect(page.getByRole('button', { name: 'Previous' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Submit', exact: true })).toHaveCount(0)
+
+    // A blank answer is asked about once, because there is no way back.
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByText('You haven’t answered this question, and you can’t come back to it.', { exact: false })).toBeVisible()
+    await page.getByLabel('Your answer').fill('I wrote tests for the views and ran them before each change.')
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByRole('heading', { name: SECOND })).toBeVisible()
+    // Reloading stays on the second question; the first can't be changed any more.
+    await page.reload()
+    await expect(page.getByRole('heading', { name: SECOND })).toBeVisible()
+    await expect(page.getByLabel('Progress').getByText('Question 2 of 2')).toBeVisible()
+    await page.getByLabel('Your answer').fill('The slowest database query.')
+    await page.getByRole('button', { name: 'Review and submit' }).click()
+    await page.getByRole('button', { name: 'Submit my answers' }).click()
+    await expect(page.getByRole('heading', { name: 'Answers submitted' })).toBeVisible()
+
+    // The first answer went in although the page moved on straight after it was typed.
+    await team.goto(`/recruiter/assessments/${state.interviewId}`)
+    await expect(team.getByText('I wrote tests for the views and ran them before each change.')).toBeVisible()
+    await expect(team.getByText('The slowest database query.')).toBeVisible()
+    await expect(team.getByText('2 answers to mark: counted as 0 until you do')).toBeVisible()
+  })
+
   test('another candidate can’t reach this resume or application', async ({ browser }) => {
     const page = await newPage(browser)
     await register(page, 'candidate', outsider)
@@ -356,6 +433,7 @@ test.describe.serial('HireSense journeys', () => {
       `/applications/${state.applicationId}`,
       `/applications/${state.applicationId}/resume`,
       `/assessments/${state.attemptId}`,
+      `/assessments/${state.interviewId}`,
     ]) {
       expect(await apiStatus(page, path), path).toBe(404)
     }
@@ -476,7 +554,7 @@ test.describe.serial('HireSense journeys', () => {
     // What goes is listed first: the resume, the analysis and the application the team received.
     await page.getByRole('button', { name: 'Delete my account…' }).click()
     await expect(page.getByText(/^1 application, including the copy/)).toBeVisible()
-    await expect(page.getByText(/^1 assessment from hiring teams/)).toBeVisible()
+    await expect(page.getByText(/^2 assessments from hiring teams/)).toBeVisible()
     await page.getByLabel('Your password').fill(NEW_PASSWORD)
     await page.getByLabel(/I understand this deletes my account/).check()
     await page.getByRole('button', { name: 'Delete my account', exact: true }).click()

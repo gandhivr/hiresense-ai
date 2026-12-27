@@ -14,7 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * An applicant's invitation to a round, and then their attempt at it. If the team allows a
  * retest, that is another attempt with the next try_number; earlier ones stay. The round's title,
  * type and time are copied when the invitation is sent; the questions, with the answer key,
- * when the candidate starts. Every field is written by code.
+ * when the candidate starts. In an interview round, the questions prepared for this applicant are
+ * copied when the invitation is sent, and the candidate gets one question at a time, in order.
+ * Every field is written by code.
  */
 class AssessmentAttempt extends Model
 {
@@ -24,7 +26,7 @@ class AssessmentAttempt extends Model
     protected $guarded = ['*'];
 
     /** The answer key is in the paper; clients get it only through the resources. */
-    protected $hidden = ['paper'];
+    protected $hidden = ['paper', 'prepared'];
 
     protected function casts(): array
     {
@@ -36,6 +38,8 @@ class AssessmentAttempt extends Model
             'extra_minutes' => 'integer',
             'monitored' => 'boolean',
             'paper' => 'array',
+            'prepared' => 'array',
+            'current_position' => 'integer',
             'available_until' => 'datetime',
             'started_at' => 'datetime',
             'deadline_at' => 'datetime',
@@ -117,6 +121,12 @@ class AssessmentAttempt extends Model
     public function questions(): array
     {
         return $this->paper ?? [];
+    }
+
+    /** One question at a time, with no way back: current_position is the one they are on. */
+    public function isOneAtATime(): bool
+    {
+        return $this->current_position !== null;
     }
 
     /** Submitted answers still waiting for a person to mark them. */

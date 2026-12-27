@@ -159,7 +159,7 @@ class QuestionBankTest extends TestCase
         $application = $this->applyTo($job);
         $this->actingAs($this->recruiter)->fromSpa()
             ->postJson("/api/v1/recruiter/applications/{$application->id}/assessments", ['round_id' => $interview])
-            ->assertUnprocessable()->assertJsonValidationErrors(['round_id' => 'Add questions']);
+            ->assertUnprocessable()->assertJsonValidationErrors(['round_id' => 'Prepare questions']);
 
         $this->invite($this->recruiter, $application, $aptitude);
         $this->deleteJson("/api/v1/recruiter/rounds/{$aptitude}")->assertUnprocessable()->assertJsonValidationErrors('round');

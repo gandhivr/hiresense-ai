@@ -3,7 +3,7 @@ import { Icon } from '../../components/icons'
 import { ApiError } from '../../lib/api'
 import { btn, card, input } from '../../lib/styles'
 import { isChoice, keyPointTotal, QUESTION_TYPE_LABEL } from './format'
-import { useSaveQuestion, type KeyPoint, type Question, type QuestionInput, type QuestionType } from './hooks'
+import type { KeyPoint, PreparedQuestion, Question, QuestionInput, QuestionType } from './hooks'
 
 const MAX_OPTIONS = 8
 const MAX_POINTS = 10
@@ -19,18 +19,31 @@ interface Draft {
   codeLanguage: string
 }
 
-function draftFrom(q?: Question): Draft {
-  if (!q) {
-    return { type: 'single_choice', topic: '', body: '', marks: '1', options: ['', ''], correct: [], keyPoints: [], codeLanguage: '' }
+/** A saved question in the shape the form (and the API) takes: options as text, the correct ones as positions. */
+function savedInput(q: Question | PreparedQuestion): QuestionInput {
+  const options = 'options' in q ? (q.options ?? []) : []
+  const correct = 'correct_options' in q ? (q.correct_options ?? []) : []
+  return {
+    type: q.type,
+    topic: q.topic,
+    body: q.body,
+    marks: q.marks,
+    options: options.map((o) => o.text),
+    correct: correct.map((id) => options.findIndex((o) => o.id === id)).filter((i) => i >= 0),
+    key_points: q.key_points ?? [],
+    code_language: q.code_language,
   }
-  const options = q.options ?? []
+}
+
+function draftFrom(q: QuestionInput | undefined, type: QuestionType): Draft {
+  if (!q) return { type, topic: '', body: '', marks: '1', options: ['', ''], correct: [], keyPoints: [], codeLanguage: '' }
   return {
     type: q.type,
     topic: q.topic ?? '',
     body: q.body,
     marks: String(q.marks),
-    options: options.length ? options.map((o) => o.text) : ['', ''],
-    correct: (q.correct_options ?? []).map((id) => options.findIndex((o) => o.id === id)).filter((i) => i >= 0),
+    options: q.options?.length ? q.options : ['', ''],
+    correct: q.correct ?? [],
     keyPoints: (q.key_points ?? []).map((p) => ({ text: p.text, marks: String(p.marks) })),
     codeLanguage: q.code_language ?? '',
   }
@@ -46,18 +59,38 @@ function toInput(d: Draft): QuestionInput {
   }
 }
 
-/** Writes or edits one question for the bank. Choice questions mark themselves; the rest are marked by people against key points. */
+/** What the editor needs from a save request; useSaveQuestion and useSavePrepared both fit. */
+export interface SaveRequest {
+  mutate: (variables: { id?: number; input: QuestionInput }, options: { onSuccess: () => void }) => void
+  error: Error | null
+  isPending: boolean
+}
+
+/**
+ * Writes or edits one question, for the bank or for one applicant's interview (`save` says where it
+ * goes). Choice questions mark themselves; the rest are marked by people against key points.
+ */
 export default function QuestionEditor({
   question,
+  draft,
+  save,
+  types = Object.keys(QUESTION_TYPE_LABEL) as QuestionType[],
   topics,
+  addLabel = 'Add to the bank',
   onDone,
 }: {
-  question?: Question
+  question?: Question | PreparedQuestion
+  /** Fills in a new question from an AI draft. */
+  draft?: QuestionInput
+  save: SaveRequest
+  types?: QuestionType[]
   topics: string[]
+  addLabel?: string
   onDone: () => void
 }) {
-  const [d, setD] = useState<Draft>(() => draftFrom(question))
-  const save = useSaveQuestion()
+  const [d, setD] = useState<Draft>(() => draftFrom(question ? savedInput(question) : draft, types[0]))
+  const roundsCount = question && 'rounds_count' in question ? (question.rounds_count ?? 0) : 0
+  const title = question ? 'Edit question' : draft ? 'Check this draft' : 'New question'
   const ids = useId()
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((prev) => ({ ...prev, [key]: value }))
   const err = (field: string) => (save.error instanceof ApiError ? save.error.messagesFor(field)[0] : undefined)
@@ -84,7 +117,11 @@ export default function QuestionEditor({
       correct: prev.correct.filter((c) => c !== i).map((c) => (c > i ? c - 1 : c)),
     }))
 
-  const submit = () => save.mutate({ id: question?.id, input: toInput(d) }, { onSuccess: onDone })
+  const submit = () => {
+    const input = toInput(d)
+    if (draft?.draft_id !== undefined) Object.assign(input, { draft_id: draft.draft_id, draft_index: draft.draft_index })
+    save.mutate({ id: question?.id, input }, { onSuccess: onDone })
+  }
 
   const fieldError = (field: string) => {
     const message = err(field)
@@ -102,14 +139,13 @@ export default function QuestionEditor({
         e.preventDefault()
         submit()
       }}
-      aria-label={question ? 'Edit question' : 'New question'}
+      aria-label={title}
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-2xl text-ink-900">{question ? 'Edit question' : 'New question'}</h2>
-        {question && (question.rounds_count ?? 0) > 0 && (
+        <h2 className="font-display text-2xl text-ink-900">{title}</h2>
+        {roundsCount > 0 && (
           <p className="text-xs text-slate-500">
-            Used in {question.rounds_count} {question.rounds_count === 1 ? 'round' : 'rounds'}. Attempts already started keep the version
-            they were given.
+            Used in {roundsCount} {roundsCount === 1 ? 'round' : 'rounds'}. Attempts already started keep the version they were given.
           </p>
         )}
       </div>
@@ -118,7 +154,7 @@ export default function QuestionEditor({
         <label className="block text-sm font-medium text-slate-700">
           Type
           <select className={`${input} mt-1`} value={d.type} onChange={(e) => changeType(e.target.value as QuestionType)}>
-            {(Object.keys(QUESTION_TYPE_LABEL) as QuestionType[]).map((t) => (
+            {types.map((t) => (
               <option key={t} value={t}>
                 {QUESTION_TYPE_LABEL[t]}
               </option>
@@ -154,6 +190,7 @@ export default function QuestionEditor({
           />
         </label>
       </div>
+      {fieldError('type')}
       {fieldError('marks')}
 
       <label className="block text-sm font-medium text-slate-700">
@@ -292,6 +329,7 @@ export default function QuestionEditor({
           </fieldset>
         </>
       )}
+      {fieldError('draft')}
 
       {save.error && !(save.error instanceof ApiError && Object.keys(save.error.fieldErrors).length) && (
         <p className="text-sm text-red-600" role="alert">
@@ -303,7 +341,7 @@ export default function QuestionEditor({
           Cancel
         </button>
         <button type="submit" className={btn.primary} disabled={save.isPending}>
-          {save.isPending ? 'Saving…' : question ? 'Save changes' : 'Add to the bank'}
+          {save.isPending ? 'Saving…' : question ? 'Save changes' : addLabel}
         </button>
       </div>
     </form>

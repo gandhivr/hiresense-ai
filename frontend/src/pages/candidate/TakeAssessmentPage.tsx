@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { FullPageMessage } from '../../auth/guards'
 import { useMe } from '../../auth/useAuth'
@@ -7,6 +7,7 @@ import { LogoMark } from '../../components/Logo'
 import { formatCountdown, isAnswered, isChoice, QUESTION_TYPE_LABEL, timeTone } from '../../features/assessments/format'
 import {
   useMyAssessment,
+  useNextQuestion,
   useSubmitAssessment,
   type AnswerValue,
   type Attempt,
@@ -22,7 +23,8 @@ import { btn, input } from '../../lib/styles'
 /**
  * Taking an assessment (/candidate/assessments/:id/take): one question at a time, on its own page
  * without the app's menus. The timer is the server's; answers save as they're given; when time
- * runs out, what's saved is submitted.
+ * runs out, what's saved is submitted. In an interview round the server sends only the current
+ * question, and there is no way back to an earlier one.
  */
 export default function TakeAssessmentPage() {
   const id = Number(useParams().id)
@@ -68,13 +70,45 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
   const onClosed = useCallback((message: string) => setClosedMessage(message), [])
   const monitor = useMonitor(attempt.id, attempt.monitored, reviewing ? undefined : questions[current]?.position)
   const { flush: flushMonitor } = monitor
-  const autosave = useAutosave(attempt.id, onClosed, attempt.monitored ? windowId(attempt.id) : undefined, monitor.movedElsewhere)
+  const thisWindow = attempt.monitored ? windowId(attempt.id) : undefined
+  const autosave = useAutosave(attempt.id, onClosed, thisWindow, monitor.movedElsewhere)
   const now = useServerNow(offset)
   const deadline = attempt.deadline_at ? new Date(attempt.deadline_at).getTime() : now
   const left = deadline - now
   const tone = timeTone(left)
   const answeredCount = questions.filter((q) => isAnswered(q, answers[q.position])).length
   const question = questions[current]
+
+  // An interview round: `questions` holds only the current one.
+  const oneByOne = attempt.one_at_a_time
+  const total = oneByOne ? (attempt.question_count ?? 1) : questions.length
+  const index = oneByOne ? (question?.position ?? 0) : current
+  const isLast = index >= total - 1
+  const next = useNextQuestion(attempt.id)
+  const [moving, setMoving] = useState(false)
+  const [moveError, setMoveError] = useState<string | null>(null)
+
+  const moveOn = async (position: number) => {
+    if (moving || submitting.current) return
+    setMoving(true)
+    setMoveError(null)
+    try {
+      if (!(await autosave.flush())) {
+        setMoveError('Your answer hasn’t saved yet. Check your connection, then try again.')
+        return
+      }
+      await next.mutateAsync({ position, window: thisWindow })
+      window.scrollTo({ top: 0 })
+    } catch (e) {
+      if (!(e instanceof ApiError)) setMoveError('Couldn’t reach the server. Check your connection, then try again.')
+      else if (e.messagesFor('window').length) monitor.movedElsewhere()
+      else if (e.messagesFor('answer').length) onClosed(e.messagesFor('answer')[0])
+      // "position": it moved on already, and the page is loading where it is now.
+      else if (!e.messagesFor('position').length) setMoveError(e.message)
+    } finally {
+      setMoving(false)
+    }
+  }
 
   const finish = useCallback(async () => {
     if (submitting.current) return
@@ -142,13 +176,15 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
           <Timer left={left} tone={tone} />
           <div className="flex items-center gap-3">
             <SaveStatus states={autosave.states} lastSavedAt={autosave.lastSavedAt} />
-            <button className={`${btn.primary} px-3.5 py-2`} onClick={() => setReviewing(true)}>
-              Submit
-            </button>
+            {(!oneByOne || isLast) && (
+              <button className={`${btn.primary} px-3.5 py-2`} onClick={() => setReviewing(true)}>
+                Submit
+              </button>
+            )}
           </div>
         </div>
         <div className="h-1 bg-slate-200/60" aria-hidden="true">
-          <div className="h-full bg-linear-to-r from-match-400 to-brand-500 transition-all" style={{ width: `${(answeredCount / Math.max(1, questions.length)) * 100}%` }} />
+          <div className="h-full bg-linear-to-r from-match-400 to-brand-500 transition-all" style={{ width: `${((oneByOne ? index : answeredCount) / Math.max(1, total)) * 100}%` }} />
         </div>
       </header>
 
@@ -168,9 +204,13 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
             <Review
               questions={questions}
               answers={answers}
-              answeredCount={answeredCount}
               onGo={go}
               onBack={() => setReviewing(false)}
+              summary={
+                oneByOne
+                  ? 'This was the last question. Once you submit, you can’t change your answers.'
+                  : `You’ve answered ${answeredCount} of ${questions.length} questions. Once you submit, you can’t change your answers.`
+              }
               onSubmit={() => void finish()}
               error={submitError}
             />
@@ -179,28 +219,33 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
               <QuestionCard
                 key={question.position}
                 question={question}
-                index={current}
-                total={questions.length}
+                index={index}
+                total={total}
                 value={answers[question.position]}
                 state={autosave.states[question.position]}
                 onTyped={monitor.typed}
                 monitored={attempt.monitored}
                 onChange={(v) => change(question, v)}
                 onPrevious={current > 0 ? () => go(current - 1) : undefined}
-                onNext={current < questions.length - 1 ? () => go(current + 1) : () => setReviewing(true)}
-                isLast={current === questions.length - 1}
+                onNext={isLast ? () => setReviewing(true) : oneByOne ? () => void moveOn(question.position) : () => go(current + 1)}
+                isLast={isLast}
+                oneWay={oneByOne ? { moving, error: moveError } : undefined}
               />
             )
           )}
         </div>
-        <Navigator
-          questions={questions}
-          answers={answers}
-          states={autosave.states}
-          current={reviewing ? -1 : current}
-          onGo={go}
-          answeredCount={answeredCount}
-        />
+        {oneByOne ? (
+          <Progress index={index} total={total} />
+        ) : (
+          <Navigator
+            questions={questions}
+            answers={answers}
+            states={autosave.states}
+            current={reviewing ? -1 : current}
+            onGo={go}
+            answeredCount={answeredCount}
+          />
+        )}
       </main>
     </div>
     </>
@@ -349,6 +394,7 @@ function QuestionCard({
   onPrevious,
   onNext,
   isLast,
+  oneWay,
 }: {
   question: PaperQuestion
   index: number
@@ -361,7 +407,15 @@ function QuestionCard({
   onPrevious?: () => void
   onNext: () => void
   isLast: boolean
+  /** Set when there is no way back to this question once they go on. */
+  oneWay?: { moving: boolean; error: string | null }
 }) {
+  // Asked on the page, not in a browser dialog: a dialog would take the test out of full screen.
+  const [askedAboutBlank, setAskedAboutBlank] = useState(false)
+  const blank = !isAnswered(q, value)
+  const askFirst = !!oneWay && !isLast && blank
+  const goOn = () => (askFirst && !askedAboutBlank ? setAskedAboutBlank(true) : onNext())
+
   return (
     <section className={`rounded-[28px] border border-slate-200/80 bg-white/95 p-6 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_20px_50px_-30px_rgb(15_23_42/0.25)] sm:p-8 ${monitored ? 'select-none' : ''}`} aria-labelledby="question-heading">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -385,15 +439,30 @@ function QuestionCard({
         )}
       </div>
 
+      {askFirst && askedAboutBlank && (
+        <p role="alert" className="mt-6 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">
+          You haven’t answered this question, and you can’t come back to it. Write an answer, or go on without one.
+        </p>
+      )}
+      {oneWay?.error && (
+        <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+          {oneWay.error}
+        </p>
+      )}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
-        <button className={btn.secondary} onClick={onPrevious} disabled={!onPrevious}>
-          Previous
-        </button>
+        {oneWay ? (
+          <p className="text-xs text-slate-500">{isLast ? 'This is the last question.' : 'You can’t come back to this question.'}</p>
+        ) : (
+          <button className={btn.secondary} onClick={onPrevious} disabled={!onPrevious}>
+            Previous
+          </button>
+        )}
         <p className="text-xs text-slate-400" aria-live="polite">
           {state === 'saved' ? 'Saved' : state === 'error' ? 'Not saved yet: retrying' : state ? 'Saving…' : ''}
         </p>
-        <button className={btn.primary} onClick={onNext}>
-          {isLast ? 'Review and submit' : 'Next'} <Icon name="arrowRight" className="size-4" />
+        <button className={btn.primary} onClick={goOn} disabled={oneWay?.moving}>
+          {oneWay?.moving ? 'Saving…' : isLast ? 'Review and submit' : askFirst && askedAboutBlank ? 'Go on without an answer' : 'Next'}{' '}
+          <Icon name="arrowRight" className="size-4" />
         </button>
       </div>
     </section>
@@ -549,10 +618,29 @@ function Navigator({
   )
 }
 
+/** Where they are in a one-at-a-time interview. Nothing to click: there is no way back. */
+function Progress({ index, total }: { index: number; total: number }) {
+  return (
+    <aside className="h-fit rounded-3xl border border-slate-200/80 bg-white/80 p-4 lg:sticky lg:top-24" aria-label="Progress">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+        Question {index + 1} of {total}
+      </p>
+      <div className="mt-3 flex gap-1.5" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`h-1.5 flex-1 rounded-full ${i < index ? 'bg-brand-300' : i === index ? 'bg-ink-900' : 'bg-slate-200'}`} />
+        ))}
+      </div>
+      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+        One question at a time. Your answer saves as you type. Once you go on, you can’t go back.
+      </p>
+    </aside>
+  )
+}
+
 function Review({
   questions,
   answers,
-  answeredCount,
+  summary,
   onGo,
   onBack,
   onSubmit,
@@ -560,7 +648,7 @@ function Review({
 }: {
   questions: PaperQuestion[]
   answers: Record<number, AnswerValue>
-  answeredCount: number
+  summary: ReactNode
   onGo: (i: number) => void
   onBack: () => void
   onSubmit: () => void
@@ -572,16 +660,14 @@ function Review({
       <h1 id="review-heading" className="font-display text-4xl text-ink-900">
         Ready to submit?
       </h1>
-      <p className="mt-2 text-slate-600">
-        You’ve answered {answeredCount} of {questions.length} questions. Once you submit, you can’t change your answers.
-      </p>
+      <p className="mt-2 text-slate-600">{summary}</p>
       {unanswered.length > 0 && (
         <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
           <p className="font-semibold">Not answered yet:</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {unanswered.map(({ i }) => (
+            {unanswered.map(({ q, i }) => (
               <button key={i} className="rounded-lg bg-white px-2.5 py-1 font-semibold ring-1 ring-amber-300 hover:bg-amber-100" onClick={() => onGo(i)}>
-                Question {i + 1}
+                Question {q.position + 1}
               </button>
             ))}
           </div>

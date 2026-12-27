@@ -29,6 +29,10 @@ class WriteDatabaseDoc extends Command
         'Resumes' => ['resumes', 'resume_sections', 'candidate_skills'],
         'Analyses' => ['analysis_runs', 'analysis_findings'],
         'Applications' => ['applications', 'application_events', 'application_notes'],
+        'Assessments' => [
+            'assessment_questions', 'assessment_rounds', 'assessment_round_questions', 'prepared_questions',
+            'assessment_attempts', 'assessment_answers', 'assessment_events',
+        ],
         'AI writing' => ['ai_generations', 'interview_questions'],
         'Activity log' => ['audit_logs'],
     ];

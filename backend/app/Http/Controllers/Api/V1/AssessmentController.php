@@ -70,6 +70,18 @@ class AssessmentController extends Controller
         ]);
     }
 
+    /** In a one-at-a-time round: leaves the question they are on for the next one. There is no way back. */
+    public function next(Request $request, AssessmentAttempt $attempt, TakeAssessment $take): AttemptResource
+    {
+        Gate::authorize('take', $attempt);
+        $validated = $request->validate([
+            'position' => ['required', 'integer', 'min:0', 'max:1000'],
+            'window' => ['sometimes', 'nullable', 'string', 'max:64'],
+        ]);
+
+        return $this->detail($take->next($attempt, (int) $validated['position'], $request->user(), $validated['window'] ?? null));
+    }
+
     public function submit(Request $request, AssessmentAttempt $attempt, TakeAssessment $take): AttemptResource
     {
         Gate::authorize('take', $attempt);

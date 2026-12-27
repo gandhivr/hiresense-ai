@@ -2,6 +2,7 @@
 
 namespace App\Actions\Account;
 
+use App\Enums\AttemptStatus;
 use App\Enums\Role;
 use App\Models\AiGeneration;
 use App\Models\AnalysisRun;
@@ -211,6 +212,10 @@ final class ExportAccountData
     private function attempt(AssessmentAttempt $attempt): array
     {
         $answers = $attempt->answers->keyBy('position');
+        // In a one-at-a-time round under way, the questions to come stay hidden here too.
+        $questions = $attempt->isOneAtATime() && $attempt->status === AttemptStatus::InProgress
+            ? array_slice($attempt->questions(), 0, $attempt->current_position + 1)
+            : $attempt->questions();
 
         return [
             'round' => $attempt->round_title,
@@ -232,7 +237,7 @@ final class ExportAccountData
                         : collect($answer?->selected_options ?? [])->map(fn ($id) => $options->get($id))->filter()->values()->all(),
                     'your_answer' => $q['options'] === null ? ($answer?->text ?? '') : null,
                 ];
-            }, $attempt->questions(), array_keys($attempt->questions())),
+            }, $questions, array_keys($questions)),
             'monitored' => $attempt->monitored,
             'recorded_by_the_test_page' => $attempt->events->map(fn (AssessmentEvent $e) => [
                 'what' => $e->type->label(),
