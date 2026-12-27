@@ -25,6 +25,8 @@ class AssessmentQuestionResource extends JsonResource
             'correct_options' => $this->correct_options,
             'key_points' => $this->key_points,
             'code_language' => $this->code_language,
+            'ai_drafted' => (bool) $this->ai_drafted,
+            'source' => $this->source,
             'rounds_count' => $this->whenCounted('rounds'),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

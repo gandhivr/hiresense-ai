@@ -44,6 +44,7 @@ Matching works without a language model, and with `AI_LLM_PROVIDER=none` the AI 
 - **The `ollama` container:** start the stack with `docker compose --profile ollama up --build`, download the model once with `docker compose exec ollama ollama pull llama3.2`, and set `AI_LLM_PROVIDER=ollama`. Without a graphics card set up for Docker, answers are slow.
 - **Ollama already on your computer:** set `AI_LLM_PROVIDER=ollama` and `AI_OLLAMA_URL=http://host.docker.internal:11434`.
 - **The Claude API:** set `AI_LLM_PROVIDER=anthropic` and `AI_ANTHROPIC_API_KEY`. Usage is billed per request.
+- **Google's Gemini, for test questions only (optional, next to any of these):** set `AI_GEMINI_API_KEY`. It gets a job's title, skills and duties, never a resume, a test answer or a name.
 
 ## Email
 

@@ -507,6 +507,49 @@
           }
         ]
       }
+    },
+    "/internal/v1/llm/draft-job-interview": {
+      "post": {
+        "summary": "Llm Draft Job Interview",
+        "operationId": "llm_draft_job_interview_internal_v1_llm_draft_job_interview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobInterviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewDraftResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -695,7 +738,8 @@
             "enum": [
               "resume",
               "gap",
-              "responsibility"
+              "responsibility",
+              "skill"
             ],
             "title": "Kind"
           },
@@ -848,6 +892,16 @@
               }
             ],
             "title": "Checked"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1210,6 +1264,42 @@
         ],
         "title": "InterviewQuestionsResponse"
       },
+      "JobInterviewRequest": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/LLMJob"
+          },
+          "avoid": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Avoid"
+          },
+          "used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Used"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "job"
+        ],
+        "title": "JobInterviewRequest",
+        "description": "Interview questions for everyone who applies. There is no field for a resume, on purpose."
+      },
       "JobSkillOut": {
         "properties": {
           "name": {
@@ -1357,6 +1447,13 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "question_writer": {
+            "$ref": "#/components/schemas/WriterStatus"
+          },
+          "source_check": {
+            "type": "boolean",
+            "title": "Source Check"
           }
         },
         "type": "object",
@@ -1365,7 +1462,9 @@
           "provider",
           "model",
           "ready",
-          "message"
+          "message",
+          "question_writer",
+          "source_check"
         ],
         "title": "LLMStatus"
       },
@@ -1968,6 +2067,11 @@
             "minimum": 1.0,
             "title": "Count",
             "default": 3
+          },
+          "verify": {
+            "type": "boolean",
+            "title": "Verify",
+            "default": false
           }
         },
         "type": "object",
@@ -2340,6 +2444,71 @@
         ],
         "title": "SkillGap"
       },
+      "SourceCheck": {
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "supported",
+              "contradicted",
+              "not_found",
+              "no_documentation",
+              "not_checked"
+            ],
+            "title": "Result"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "title": "SourceCheck",
+        "description": "What official documentation says about an answer. `quote` is in the page: code looked for it."
+      },
       "Suggestion": {
         "properties": {
           "original": {
@@ -2589,6 +2758,53 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WriterStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "provider",
+          "model",
+          "ready",
+          "message"
+        ],
+        "title": "WriterStatus"
       }
     },
     "securitySchemes": {

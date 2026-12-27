@@ -57,13 +57,16 @@ class AiClient
      * model may first have to load), so it has its own, longer timeout.
      *
      * @param  array<string, mixed>  $payload  see LlmPayload
+     * @param  string|null  $path  for a part that isn't written by the kind's usual endpoint
      * @return array<string, mixed>
      */
-    public function llm(AiGenerationKind $kind, array $payload, string $correlationId): array
+    public function llm(AiGenerationKind $kind, array $payload, string $correlationId, ?string $path = null): array
     {
-        return $this->send($correlationId, $kind->endpoint(), fn (PendingRequest $http) => $http
+        $path ??= $kind->endpoint();
+
+        return $this->send($correlationId, $path, fn (PendingRequest $http) => $http
             ->timeout(max(1, (int) config('hiresense.ai_service.llm_timeout')))
-            ->post($kind->endpoint(), $payload));
+            ->post($path, $payload));
     }
 
     /** @param Closure(PendingRequest): Response $call */

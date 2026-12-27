@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from '../../components/icons'
 import { formatDate } from '../../lib/format'
-import type { AiGeneration, AiStatus } from './hooks'
+import type { AiGeneration, ModelStatus } from './hooks'
 
 /** Every piece of AI-written text carries this label: which model wrote it, and where it ran. */
 export function AiLabel({ generation, dark = false }: { generation: AiGeneration; dark?: boolean }) {
@@ -53,7 +53,7 @@ export function AiFailedNote({ message, action }: { message: string | null; acti
 }
 
 /** Shown when AI writing is switched on but its model isn't answering. Switched off: nothing is shown. */
-export function AiNotReady({ status }: { status: AiStatus }) {
+export function AiNotReady({ status }: { status: ModelStatus }) {
   return (
     <p className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
       <Icon name="info" className="mt-0.5 size-3.5 shrink-0" />

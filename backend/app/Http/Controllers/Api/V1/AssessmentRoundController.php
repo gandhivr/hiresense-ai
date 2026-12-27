@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Assessments\CreateRound;
 use App\Enums\AuditAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Assessments\RoundRequest;
@@ -25,8 +26,6 @@ use Illuminate\Validation\ValidationException;
  */
 class AssessmentRoundController extends Controller
 {
-    public const MAX_ROUNDS = 6;
-
     public function index(JobPosting $job): AnonymousResourceCollection
     {
         Gate::authorize('update', $job);
@@ -34,23 +33,12 @@ class AssessmentRoundController extends Controller
         return AssessmentRoundResource::collection($job->rounds()->with('questions')->withCount('attempts')->get());
     }
 
-    public function store(RoundRequest $request, JobPosting $job): JsonResponse
+    public function store(RoundRequest $request, JobPosting $job, CreateRound $create): JsonResponse
     {
         Gate::authorize('update', $job);
-        if ($job->rounds()->count() >= self::MAX_ROUNDS) {
-            throw ValidationException::withMessages(['type' => 'A job can have up to '.self::MAX_ROUNDS.' rounds.']);
-        }
+        CreateRound::ensureRoom($job);
         $ids = $this->ownQuestions($request, $job);
-
-        $round = DB::transaction(function () use ($request, $job, $ids) {
-            $round = new AssessmentRound($request->settings());
-            $round->job_posting_id = $job->id;
-            $round->position = (int) $job->rounds()->max('position') + 1;
-            $round->save();
-            $this->syncQuestions($round, $ids);
-
-            return $round;
-        });
+        $round = $create->handle($job, $request->settings(), $ids);
         Audit::record(AuditAction::RoundSaved, $round, ['job_id' => $job->id, 'questions' => count($ids), 'new' => true]);
 
         return (new AssessmentRoundResource($round->load('questions')->loadCount('attempts')))->response()->setStatusCode(201);
@@ -63,7 +51,7 @@ class AssessmentRoundController extends Controller
 
         DB::transaction(function () use ($request, $round, $ids) {
             $round->fill($request->settings())->save();
-            $this->syncQuestions($round, $ids);
+            CreateRound::syncQuestions($round, $ids);
         });
         Audit::record(AuditAction::RoundSaved, $round, ['job_id' => $round->job_posting_id, 'questions' => count($ids), 'new' => false]);
 
@@ -117,12 +105,6 @@ class AssessmentRoundController extends Controller
         }
 
         return $ids;
-    }
-
-    /** @param list<int> $ids */
-    private function syncQuestions(AssessmentRound $round, array $ids): void
-    {
-        $round->questions()->sync(collect($ids)->mapWithKeys(fn (int $id, int $i) => [$id => ['position' => $i]])->all());
     }
 
     /** @param list<int> $ids */

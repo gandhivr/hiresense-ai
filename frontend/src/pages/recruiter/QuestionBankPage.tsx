@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Icon } from '../../components/icons'
 import { EmptyState, ErrorNote, PageHeader, Pagination, Skeleton } from '../../components/ui'
 import BankDrafts from '../../features/assessments/BankDrafts'
-import { AnswerKey } from '../../features/assessments/components'
+import { AnswerKey, QuestionBasis, SourceNote } from '../../features/assessments/components'
 import { QUESTION_TYPE_LABEL } from '../../features/assessments/format'
 import {
   useAddSamples,
@@ -198,7 +198,17 @@ function QuestionRow({ question: q, onEdit }: { question: Question; onEdit: () =
           </button>
         </div>
       </div>
-      {open && <AnswerKey question={q} />}
+      {open && (
+        <>
+          <AnswerKey question={q} />
+          {q.source?.result === 'supported' && (
+            <div className="mt-3">
+              <SourceNote source={q.source} />
+            </div>
+          )}
+          <QuestionBasis aiDrafted={q.ai_drafted} />
+        </>
+      )}
       <ErrorNote error={remove.error} />
     </li>
   )

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useMe } from '../auth/useAuth'
 import { PageHeader, Skeleton } from '../components/ui'
 import { useSite, type Site } from '../features/account/hooks'
+import { PROVIDER_NAME } from '../features/ai/hooks'
 import { btn, card } from '../lib/styles'
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
@@ -17,13 +18,15 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 function aiWriting(site: Site): ReactNode {
   switch (site.ai_writing) {
     case 'off':
-      return 'AI writing is switched off here, so nothing is sent to a language model.'
+      return site.question_ai_provider
+        ? 'AI writing about people is switched off here: no resume text or test answers go to a language model.'
+        : 'AI writing is switched off here, so nothing is sent to a language model.'
     case 'local':
       return 'AI writing runs on a language model on this installation’s own server. Resume text and test answers don’t leave it.'
     case 'external':
       return (
         <>
-          AI writing uses a hosted language model{site.ai_provider ? <> ({site.ai_provider})</> : null}. When someone asks for AI
+          AI writing uses a hosted language model{site.ai_provider ? <>, {PROVIDER_NAME[site.ai_provider] ?? site.ai_provider}</> : null}. When someone asks for AI
           writing, the resume lines, job text or test answers it needs are sent to that provider. The resume’s header (name and contact
           lines) is never sent.
         </>
@@ -104,7 +107,16 @@ export default function PrivacyPage() {
 
         <Block title="AI writing">
           {isLoading ? <Skeleton className="h-5 w-3/4" /> : site && <p>{aiWriting(site)}</p>}
-          <p>AI writing only happens when someone asks for it, and it’s always labelled as AI-written.</p>
+          {site?.question_ai_provider && (
+            <p>
+              Test questions are drafted by a hosted model, {PROVIDER_NAME[site.question_ai_provider] ?? site.question_ai_provider}, from a
+              job’s title, skills and duties or a topic the hiring team types. Nothing about any person is sent to it.
+            </p>
+          )}
+          <p>
+            AI writing only happens when someone asks for it, or when a hiring team publishes a job and test questions are drafted for it.
+            It’s always labelled as AI-written.
+          </p>
         </Block>
 
         <Block title="Cookies and emails">

@@ -9,6 +9,7 @@ use App\Enums\RequirementType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Jobs\JobPostingRequest;
 use App\Http\Resources\JobPostingResource;
+use App\Jobs\DraftRoundsForNewJob;
 use App\Models\JobPosting;
 use App\Services\Audit\Audit;
 use App\Services\Jobs\JobRequirementWriter;
@@ -87,7 +88,7 @@ class RecruiterJobController extends Controller
         return $this->resource($job);
     }
 
-    public function publish(JobPosting $job): JobPostingResource
+    public function publish(Request $request, JobPosting $job): JobPostingResource
     {
         Gate::authorize('update', $job);
 
@@ -98,11 +99,15 @@ class RecruiterJobController extends Controller
                     'required_skills' => 'Add at least one required skill before publishing.',
                 ]);
             }
+            $first = $job->published_at === null;
             $job->status = JobStatus::Published;
             $job->published_at = now();
             $job->closed_at = null;
             $job->save();
             Audit::record(AuditAction::JobPublished, $job, ['title' => $job->title]);
+            if ($first && config('hiresense.assessments.auto_draft')) {
+                DraftRoundsForNewJob::dispatch($job->id, $request->user()->id);
+            }
         }
 
         return $this->resource($job);

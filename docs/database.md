@@ -117,6 +117,7 @@ erDiagram
         bigint id PK
         bigint user_id FK
         bigint organization_id FK
+        bigint job_posting_id FK
         bigint analysis_run_id FK
         bigint resume_id FK
         bigint application_id FK
@@ -135,6 +136,7 @@ erDiagram
     applications |o--o{ ai_generations : "application_id"
     assessment_attempts |o--o{ ai_generations : "assessment_attempt_id"
     assessment_rounds |o--o{ ai_generations : "assessment_round_id"
+    job_postings |o--o{ ai_generations : "job_posting_id"
     organizations |o--o{ ai_generations : "organization_id"
     resumes |o--o{ ai_generations : "resume_id"
     users ||--o{ ai_generations : "user_id"
@@ -456,6 +458,8 @@ Unique together: `(job_posting_id, user_id)`.
 | `key_points` | longtext | yes | default NULL |
 | `code_language` | varchar(30) | yes | default NULL |
 | `marks` | smallint(5) unsigned |  | default 1 |
+| `ai_drafted` | tinyint(1) |  | default 0 |
+| `source` | longtext | yes | default NULL |
 | `created_at` | timestamp | yes | default NULL |
 | `updated_at` | timestamp | yes | default NULL |
 
@@ -580,6 +584,7 @@ Unique together: `(assessment_attempt_id, position)`.
 | `kind` | varchar(30) |  |  |
 | `user_id` | bigint(20) unsigned |  | → `users.id` (on delete: cascade) |
 | `organization_id` | bigint(20) unsigned | yes | → `organizations.id` (on delete: cascade); default NULL |
+| `job_posting_id` | bigint(20) unsigned | yes | → `job_postings.id` (on delete: cascade); default NULL |
 | `analysis_run_id` | bigint(20) unsigned | yes | → `analysis_runs.id` (on delete: set null); default NULL |
 | `resume_id` | bigint(20) unsigned | yes | → `resumes.id` (on delete: cascade); default NULL |
 | `application_id` | bigint(20) unsigned | yes | → `applications.id` (on delete: cascade); default NULL |

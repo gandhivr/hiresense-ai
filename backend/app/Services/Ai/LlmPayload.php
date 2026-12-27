@@ -7,11 +7,13 @@ use App\Enums\AnalysisStatus;
 use App\Enums\AttemptStatus;
 use App\Enums\QuestionType;
 use App\Enums\RequirementType;
+use App\Enums\RoundType;
 use App\Models\AiGeneration;
 use App\Models\AnalysisFinding;
 use App\Models\AnalysisRun;
 use App\Models\AssessmentAnswer;
 use App\Models\AssessmentAttempt;
+use App\Models\AssessmentQuestion;
 use App\Models\AssessmentRound;
 use App\Models\JobPosting;
 use App\Models\Organization;
@@ -38,7 +40,7 @@ class LlmPayload
             'interview_questions' => self::interview($generation),
             'resume_suggestions' => self::suggestions($generation),
             'recruiter_summary' => self::summary($generation),
-            'answer_marks' => null, // one request per answer: see answer()
+            'answer_marks', 'round_draft' => null, // one request per part: see answer() and roundStep()
             'assessment_summary' => self::assessment($generation),
             'interview_draft' => self::interviewDraft($generation),
             'question_drafts' => self::questionDrafts($generation),
@@ -263,6 +265,42 @@ class LlmPayload
     }
 
     /**
+     * One part of a drafted round. The questions may be written by a model outside this server, so
+     * only the job itself is used: nothing about any applicant.
+     *
+     * @param  array<string, mixed>  $step
+     * @return array<string, mixed>
+     */
+    public static function roundStep(AiGeneration $generation, array $step): array
+    {
+        $job = $generation->jobPosting;
+        $content = $generation->content;
+        $avoid = fn (Collection $bodies) => $bodies->concat($content['avoid'] ?? [])
+            ->map(fn ($b) => Str::limit((string) $b, 500, ''))->unique()->take(60)->values()->all();
+
+        if ($step['type'] === 'interview') {
+            return [
+                'job' => self::postedJob($job),
+                'avoid' => $avoid($job->rounds()->where('type', RoundType::Interview)->with('questions')->get()->flatMap->questions->pluck('body')),
+                'used' => $content['used'] ?? [],
+                'count' => (int) $step['count'],
+            ];
+        }
+
+        return [
+            'topic' => $step['topic'],
+            'type' => $step['type'],
+            'level' => $content['request']['level'],
+            'count' => (int) $step['count'],
+            'code_language' => $step['code_language'] ?? null,
+            'avoid' => $avoid(collect($content['questions'])->where('topic', $step['topic'])->pluck('body')
+                ->concat(AssessmentQuestion::where('organization_id', $job->organization_id)->where('topic', $step['topic'])->latest('id')->limit(25)->pluck('body'))),
+            // Leaves out answers that fail a check, and compares the rest with documentation.
+            'verify' => true,
+        ];
+    }
+
+    /**
      * The lines of a resume worth asking or writing about. The header (name, contacts) isn't one of these sections.
      *
      * @param  Collection<int, array{type: string, text: string|null}>  $sections
@@ -299,12 +337,18 @@ class LlmPayload
         }
         $job = JobPosting::with('requirements')->find($run->job_posting_id);
 
-        return $job ? [
+        return $job ? self::postedJob($job) : null;
+    }
+
+    /** @return array<string, mixed> */
+    private static function postedJob(JobPosting $job): array
+    {
+        return [
             'title' => Str::limit($job->title, 160, ''),
             'required_skills' => array_slice($job->skillNames(RequirementType::Required), 0, 60),
             'preferred_skills' => array_slice($job->skillNames(RequirementType::Preferred), 0, 60),
             'description' => Str::limit((string) $job->description, 20000, ''),
-        ] : null;
+        ];
     }
 
     private static function completedRun(?int $id): ?AnalysisRun

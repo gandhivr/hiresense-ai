@@ -26,6 +26,7 @@ class AiGenerationResource extends JsonResource
             'analysis_id' => $this->analysis_run_id,
             'application_id' => $this->application_id,
             'assessment_id' => $this->assessment_attempt_id,
+            'job_id' => $this->job_posting_id,
             // Who wrote it, shown next to the text: AI-written content is always labelled.
             'model' => $done ? [
                 'provider' => $this->provider,
@@ -85,6 +86,9 @@ class AiGenerationResource extends JsonResource
                     'options' => $q['options'] ?? [],
                     'correct' => $q['correct'] ?? [],
                     'key_points' => $q['key_points'] ?? [],
+                    'source' => $q['source'] ?? null,
+                    'question_id' => $q['question_id'] ?? null, // already in the bank
+                    'edited' => $q['edited'] ?? false,
                     'index' => $i,
                     'state' => match (true) {
                         in_array($i, $content['added'] ?? [], true) => 'added',
@@ -92,6 +96,13 @@ class AiGenerationResource extends JsonResource
                         default => 'new',
                     },
                 ])->values(),
+            ]),
+            // How far a drafted round is; its questions arrive in parts.
+            'round' => $this->when($this->kind === AiGenerationKind::RoundDraft, fn () => [
+                'type' => $content['request']['type'],
+                'wanted' => $content['request']['count'],
+                'parts_done' => $content['done'],
+                'parts' => count($content['steps']),
             ]),
             // Items the model wrote that failed the fact checks and were left out.
             'dropped' => $this->when($done && ! in_array($this->kind, [AiGenerationKind::InterviewQuestions, AiGenerationKind::AnswerMarks], true), fn () => (int) ($content['dropped'] ?? 0)),

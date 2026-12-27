@@ -4,15 +4,29 @@ import type { AnalysisStatus } from '../analyses/hooks'
 import type { KeyPoint, QuestionAbout, QuestionType } from '../assessments/hooks'
 import type { Evidence } from '../resumes/hooks'
 
-/** Whether AI writing is switched on (AI_LLM_PROVIDER) and its model answers right now. */
-export interface AiStatus {
+/** Whether a model is switched on and answers right now. */
+export interface ModelStatus {
   enabled: boolean
   ready: boolean
   provider: string | null
   model: string | null
   message: string
-  /** A model on the computer the app runs on: resume text doesn't leave it. */
+  /** A model on the computer the app runs on: what it reads doesn't leave it. */
   runs_locally: boolean
+}
+
+/** The main model (AI_LLM_PROVIDER), which may read resume text, and the one that writes test questions. */
+export interface AiStatus extends ModelStatus {
+  question_writer: ModelStatus
+  /** Drafted answers are compared with official documentation. */
+  source_check: boolean
+  /** A first publish starts drafting rounds for the job. */
+  auto_draft_rounds: boolean
+}
+
+export const PROVIDER_NAME: Record<string, string> = {
+  gemini: 'Google (Gemini)',
+  anthropic: 'Anthropic (Claude)',
 }
 
 export type AiKind =
@@ -23,6 +37,7 @@ export type AiKind =
   | 'assessment_summary'
   | 'interview_draft'
   | 'question_drafts'
+  | 'round_draft'
 export type QuestionCategory = 'technical' | 'behavioural' | 'scenario'
 
 export interface InterviewQuestion {
@@ -95,6 +110,15 @@ export interface DraftRequest {
   code_language?: string | null
 }
 
+/** Whether official documentation says the same as a drafted answer, and where. Help for a person, not proof. */
+export interface AnswerSource {
+  result: 'supported' | 'not_found' | 'no_documentation' | 'not_checked'
+  source: string | null
+  title: string | null
+  url: string | null
+  quote: string | null
+}
+
 /** A question the model drafted. It reaches nobody until a person adds it. */
 export interface DraftedQuestion {
   index: number
@@ -113,6 +137,11 @@ export interface DraftedQuestion {
   reason: string | null
   /** Whether the model, asked again without the key, chose the same option. Agreement is not proof. */
   checked: 'agreed' | 'disagreed' | 'not_checked' | null
+  source: AnswerSource | null
+  /** Set when it comes from the team's question bank, not from the model. */
+  question_id: number | null
+  /** A person changed it since. */
+  edited: boolean
 }
 
 /** One piece of AI-written text, stored with the model and prompt version that wrote it. */
@@ -137,6 +166,8 @@ export interface AiGeneration {
   mark_suggestions?: { total: number; items: MarkSuggestion[] }
   assessment_summary?: AssessmentNotes
   drafts?: { request: DraftRequest; questions: DraftedQuestion[] }
+  /** A whole round drafted from a job; its questions arrive in parts. */
+  round?: { type: 'technical' | 'interview'; wanted: number; parts_done: number; parts: number }
   /** Items the model wrote that failed the fact checks, so they were left out. */
   dropped?: number
 }
@@ -156,7 +187,8 @@ export function aiErrorMessage(error: unknown): string | null {
   if (error instanceof ApiError) {
     if (error.status === 429) return error.message
     return (
-      ['ai', 'analysis', 'application', 'assessment', 'topic', 'count'].map((f) => error.messagesFor(f)[0]).find(Boolean) ?? error.message
+      ['ai', 'analysis', 'application', 'assessment', 'job', 'type', 'topic', 'count'].map((f) => error.messagesFor(f)[0]).find(Boolean) ??
+      error.message
     )
   }
   return 'Something went wrong. Please try again.'

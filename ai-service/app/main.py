@@ -9,8 +9,9 @@ from fastapi.responses import JSONResponse
 from app.config import Settings, get_settings
 from app.llm import assessments as llm_assessments
 from app.llm import drafts as llm_drafts
+from app.llm import sources as llm_sources
 from app.llm import tasks as llm_tasks
-from app.llm.providers import LLMError, LLMProvider, get_provider
+from app.llm.providers import LLMError, LLMProvider, get_provider, get_question_writer
 from app.llm.schemas import (
     AssessmentSummaryRequest,
     AssessmentSummaryResponse,
@@ -18,6 +19,7 @@ from app.llm.schemas import (
     InterviewDraftResponse,
     InterviewQuestionsRequest,
     InterviewQuestionsResponse,
+    JobInterviewRequest,
     LLMStatus,
     MarkAnswerRequest,
     MarkAnswerResponse,
@@ -27,6 +29,7 @@ from app.llm.schemas import (
     RecruiterSummaryResponse,
     ResumeSuggestionsRequest,
     ResumeSuggestionsResponse,
+    WriterStatus,
 )
 from app.matching.scoring import VERSIONS, match
 from app.parsing.job import PARSER_VERSION as JOB_PARSER_VERSION
@@ -199,6 +202,8 @@ def match_resume(body: MatchRequest, settings: Annotated[Settings, Depends(get_s
 # unavailable -> 503 so Laravel's queue retries later; the rest are final answers for this request.
 _LLM_HTTP = {"unavailable": 503, "malformed": 422, "refused": 422, "too_long": 422}
 Provider = Annotated[LLMProvider | None, Depends(get_provider)]
+# May be Gemini. Only for requests without a resume, an answer or a name.
+QuestionWriter = Annotated[LLMProvider | None, Depends(get_question_writer)]
 
 
 def _llm(provider: LLMProvider | None, call):
@@ -211,11 +216,17 @@ def _llm(provider: LLMProvider | None, call):
 
 
 @internal.get("/llm/status", response_model=LLMStatus)
-def llm_status(provider: Provider) -> LLMStatus:
-    if provider is None:
-        return LLMStatus(enabled=False, provider=None, model=None, ready=False, message="AI writing features are switched off.")
-    s = provider.status()
-    return LLMStatus(enabled=True, provider=s.provider, model=s.model, ready=s.ready, message=s.message)
+def llm_status(provider: Provider, writer: QuestionWriter, settings: Annotated[Settings, Depends(get_settings)]) -> LLMStatus:
+    def state(p: LLMProvider | None) -> WriterStatus:
+        if p is None:
+            return WriterStatus(enabled=False, provider=None, model=None, ready=False, message="AI writing features are switched off.")
+        s = p.status()
+        return WriterStatus(enabled=True, provider=s.provider, model=s.model, ready=s.ready, message=s.message)
+
+    main = state(provider)
+    return LLMStatus(
+        **main.model_dump(), question_writer=main if writer is provider else state(writer), source_check=settings.source_check,
+    )
 
 
 @internal.post("/llm/interview-questions", response_model=InterviewQuestionsResponse)
@@ -249,8 +260,18 @@ def llm_draft_interview(body: InterviewDraftRequest, provider: Provider) -> Inte
 
 
 @internal.post("/llm/draft-questions", response_model=QuestionDraftsResponse)
-def llm_draft_questions(body: QuestionDraftsRequest, provider: Provider) -> QuestionDraftsResponse:
+def llm_draft_questions(
+    body: QuestionDraftsRequest, provider: QuestionWriter, settings: Annotated[Settings, Depends(get_settings)],
+) -> QuestionDraftsResponse:
+    if body.verify:
+        checker = llm_sources.check_answers if settings.source_check else None
+        return _llm(provider, lambda p: llm_drafts.draft_verified(body, p, checker))
     return _llm(provider, lambda p: llm_drafts.draft_questions(body, p))
+
+
+@internal.post("/llm/draft-job-interview", response_model=InterviewDraftResponse)
+def llm_draft_job_interview(body: JobInterviewRequest, provider: QuestionWriter) -> InterviewDraftResponse:
+    return _llm(provider, lambda p: llm_drafts.draft_job_interview(body, p, get_taxonomy()))
 
 
 app.include_router(internal)

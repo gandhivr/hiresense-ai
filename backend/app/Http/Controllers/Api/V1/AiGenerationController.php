@@ -34,7 +34,7 @@ class AiGenerationController extends Controller
     /** GET /ai/status — whether AI writing is switched on and its model is ready. */
     public function status(): JsonResponse
     {
-        return response()->json(['data' => $this->features->status()]);
+        return response()->json(['data' => $this->features->status() + ['auto_draft_rounds' => (bool) config('hiresense.assessments.auto_draft')]]);
     }
 
     /** POST /analyses/{analysis}/interview-questions — a practice set for the job in this analysis. */

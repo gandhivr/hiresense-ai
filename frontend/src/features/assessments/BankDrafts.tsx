@@ -29,7 +29,7 @@ const LEVELS: [DraftLevel, string][] = [
 
 /** "Draft with AI" on the question bank page. Hidden while AI writing is switched off. */
 export default function BankDrafts({ topics }: { topics: string[] }) {
-  const { data: status } = useAiStatus()
+  const status = useAiStatus().data?.question_writer
   const enabled = !!status?.enabled
   const latest = useBankDrafts(enabled)
   const { data: generation } = useGeneration(latest.data?.id, latest.data)

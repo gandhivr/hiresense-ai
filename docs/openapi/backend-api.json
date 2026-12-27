@@ -1089,45 +1089,8 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "object",
-                                            "properties": {
-                                                "reachable": {
-                                                    "type": "boolean"
-                                                },
-                                                "enabled": {
-                                                    "type": "boolean"
-                                                },
-                                                "ready": {
-                                                    "type": "boolean"
-                                                },
-                                                "provider": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "model": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "message": {
-                                                    "type": "string"
-                                                },
-                                                "runs_locally": {
-                                                    "type": "boolean"
-                                                }
-                                            },
-                                            "required": [
-                                                "reachable",
-                                                "enabled",
-                                                "ready",
-                                                "provider",
-                                                "model",
-                                                "message",
-                                                "runs_locally"
-                                            ]
+                                            "type": "array",
+                                            "items": {}
                                         }
                                     },
                                     "required": [
@@ -5261,6 +5224,46 @@
                                                                 },
                                                                 "runs_locally": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "question_writer": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "enabled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "ready": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "provider": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "model": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "message": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "runs_locally": {
+                                                                            "type": "boolean"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "enabled",
+                                                                        "ready",
+                                                                        "provider",
+                                                                        "model",
+                                                                        "message",
+                                                                        "runs_locally"
+                                                                    ]
+                                                                },
+                                                                "source_check": {
+                                                                    "type": "boolean"
                                                                 }
                                                             },
                                                             "required": [
@@ -5270,7 +5273,9 @@
                                                                 "provider",
                                                                 "model",
                                                                 "message",
-                                                                "runs_locally"
+                                                                "runs_locally",
+                                                                "question_writer",
+                                                                "source_check"
                                                             ]
                                                         }
                                                     },
@@ -9008,6 +9013,417 @@
                 }
             }
         },
+        "/recruiter/jobs/{job}/round-drafts": {
+            "get": {
+                "operationId": "roundDraft.index",
+                "summary": "GET /recruiter/jobs/{job}/round-drafts \u2014 those waiting for a decision, the newest first",
+                "tags": [
+                    "RoundDraft"
+                ],
+                "parameters": [
+                    {
+                        "name": "job",
+                        "in": "path",
+                        "required": true,
+                        "description": "The job ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `AiGenerationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/AiGenerationResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "roundDraft.store",
+                "summary": "POST /recruiter/jobs/{job}/round-drafts \u2014 replaces an earlier draft of the same kind",
+                "tags": [
+                    "RoundDraft"
+                ],
+                "parameters": [
+                    {
+                        "name": "job",
+                        "in": "path",
+                        "required": true,
+                        "description": "The job ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "technical",
+                                            "interview"
+                                        ]
+                                    },
+                                    "count": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 4,
+                                        "maximum": 12
+                                    },
+                                    "level": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "basic",
+                                            "intermediate",
+                                            "advanced",
+                                            null
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "type"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/recruiter/round-drafts/{generation}/questions/{index}": {
+            "put": {
+                "operationId": "roundDraft.updateQuestion",
+                "summary": "PUT /recruiter/round-drafts/{generation}/questions/{index} \u2014 a person's own version of a drafted question",
+                "tags": [
+                    "RoundDraft"
+                ],
+                "parameters": [
+                    {
+                        "name": "generation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The generation ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "index",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QuestionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AiGenerationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AiGenerationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/recruiter/round-drafts/{generation}/approve": {
+            "post": {
+                "operationId": "roundDraft.approve",
+                "summary": "POST /recruiter/round-drafts/{generation}/approve \u2014 the one click that makes it a round",
+                "tags": [
+                    "RoundDraft"
+                ],
+                "parameters": [
+                    {
+                        "name": "generation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The generation ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "title": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "duration_minutes": {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 240
+                                    },
+                                    "monitored": {
+                                        "type": "boolean"
+                                    },
+                                    "camera": {
+                                        "type": "boolean"
+                                    }
+                                },
+                                "required": [
+                                    "title",
+                                    "duration_minutes",
+                                    "monitored",
+                                    "camera"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`AssessmentRoundResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AssessmentRoundResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/recruiter/round-drafts/{generation}": {
+            "delete": {
+                "operationId": "roundDraft.destroy",
+                "summary": "DELETE /recruiter/round-drafts/{generation} \u2014 throws the draft away, also while it is being written",
+                "tags": [
+                    "RoundDraft"
+                ],
+                "parameters": [
+                    {
+                        "name": "generation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The generation ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/site": {
             "get": {
                 "operationId": "v1.site",
@@ -9052,6 +9468,13 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "question_ai_provider": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Another provider that writes test questions, from a job's title, skills and duties only."
                                                 }
                                             },
                                             "required": [
@@ -9059,7 +9482,8 @@
                                                 "activity_retention_days",
                                                 "session_minutes",
                                                 "ai_writing",
-                                                "ai_provider"
+                                                "ai_provider",
+                                                "question_ai_provider"
                                             ]
                                         }
                                     },
@@ -9582,7 +10006,8 @@
                             "answer_marks",
                             "assessment_summary",
                             "interview_draft",
-                            "question_drafts"
+                            "question_drafts",
+                            "round_draft"
                         ]
                     },
                     "status": {
@@ -9613,6 +10038,12 @@
                         ]
                     },
                     "assessment_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "job_id": {
                         "type": [
                             "integer",
                             "null"
@@ -9799,6 +10230,16 @@
                                         "key_points": {
                                             "type": "string"
                                         },
+                                        "source": {
+                                            "type": "string"
+                                        },
+                                        "question_id": {
+                                            "type": "string"
+                                        },
+                                        "edited": {
+                                            "type": "string",
+                                            "description": "already in the bank"
+                                        },
                                         "index": {
                                             "type": "string"
                                         },
@@ -9815,6 +10256,9 @@
                                         "options",
                                         "correct",
                                         "key_points",
+                                        "source",
+                                        "question_id",
+                                        "edited",
                                         "index",
                                         "state"
                                     ],
@@ -9825,6 +10269,28 @@
                         "required": [
                             "request",
                             "questions"
+                        ]
+                    },
+                    "round": {
+                        "type": "object",
+                        "description": "How far a drafted round is; its questions arrive in parts.",
+                        "properties": {
+                            "type": {
+                                "type": "string"
+                            },
+                            "wanted": {
+                                "type": "string"
+                            },
+                            "parts_done": {},
+                            "parts": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "wanted",
+                            "parts_done",
+                            "parts"
                         ]
                     },
                     "dropped": {
@@ -9840,6 +10306,7 @@
                     "analysis_id",
                     "application_id",
                     "assessment_id",
+                    "job_id",
                     "model",
                     "error_message",
                     "created_at",
@@ -10566,6 +11033,16 @@
                             "null"
                         ]
                     },
+                    "ai_drafted": {
+                        "type": "boolean"
+                    },
+                    "source": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {}
+                    },
                     "rounds_count": {
                         "type": "integer"
                     },
@@ -10586,6 +11063,8 @@
                     "correct_options",
                     "key_points",
                     "code_language",
+                    "ai_drafted",
+                    "source",
                     "updated_at"
                 ],
                 "title": "AssessmentQuestionResource"

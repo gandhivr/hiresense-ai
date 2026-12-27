@@ -23,12 +23,14 @@ final class StartAiGeneration
     public function __construct(private AiFeatures $features) {}
 
     /**
-     * @param  array<string, int>  $link  the analysis, resume, application, assessment or organization it is about
+     * @param  array<string, int>  $link  the analysis, resume, application, assessment, job or organization it is about
      * @param  array<string, mixed>|null  $content  what the job starts from, for writing done in steps
+     * @param  array<string, mixed>  $same  what else makes a request the same as one being written
      */
-    public function handle(User $user, AiGenerationKind $kind, array $link, ?string $jobTitle, ?array $content = null): AiGeneration
+    public function handle(User $user, AiGenerationKind $kind, array $link, ?string $jobTitle, ?array $content = null, array $same = []): AiGeneration
     {
         $status = $this->features->status(fresh: true);
+        $status = $kind->usesQuestionWriter() ? $status['question_writer'] : $status;
         if (! $status['enabled']) {
             throw ValidationException::withMessages(['ai' => 'AI writing features are switched off.']);
         }
@@ -39,7 +41,7 @@ final class StartAiGeneration
         $pending = AiGeneration::query()
             ->where('kind', $kind)
             ->whereIn('status', [AnalysisStatus::Queued, AnalysisStatus::Running])
-            ->where($link)
+            ->where($link + $same)
             ->when($kind->isPersonal(), fn ($q) => $q->where('user_id', $user->id))
             ->first();
         if ($pending) {

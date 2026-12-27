@@ -29,6 +29,7 @@ class SiteTest extends TestCase
                 'session_minutes' => 120,
                 'ai_writing' => 'local',
                 'ai_provider' => null,
+                'question_ai_provider' => null,
             ]]);
     }
 

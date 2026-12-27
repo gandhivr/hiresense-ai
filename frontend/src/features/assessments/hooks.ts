@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, del, post, put, type Paginated } from '../../lib/api'
-import type { AiGeneration } from '../ai/hooks'
+import type { AiGeneration, AnswerSource } from '../ai/hooks'
 
 export type QuestionType = 'single_choice' | 'multiple_choice' | 'short_text' | 'long_text' | 'code'
 export type RoundType = 'aptitude' | 'technical' | 'interview'
@@ -58,6 +58,9 @@ export interface Question {
   correct_options: string[] | null
   key_points: KeyPoint[] | null
   code_language: string | null
+  ai_drafted: boolean
+  /** Documentation that backs the answer, if it was looked up. */
+  source: AnswerSource | null
   rounds_count?: number
   updated_at: string | null
 }
@@ -77,9 +80,9 @@ export interface QuestionInput {
   code_language?: string | null
 }
 
-/** What an interview question starts from: a line of the resume, a skill the resume doesn't show, or a duty of the job. */
+/** What an interview question starts from: a line of the resume, a skill the resume doesn't show, or a skill or duty of the job. */
 export interface QuestionAbout {
-  kind: 'resume' | 'gap' | 'responsibility'
+  kind: 'resume' | 'gap' | 'skill' | 'responsibility'
   text: string
 }
 

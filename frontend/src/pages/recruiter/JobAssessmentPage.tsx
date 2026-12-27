@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { Icon } from '../../components/icons'
 import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui'
 import { useDeleteRound, useReorderRounds, useRounds, type Round } from '../../features/assessments/hooks'
+import RoundBuilder from '../../features/assessments/RoundBuilder'
 import RoundEditor from '../../features/assessments/RoundEditor'
 import { useJob } from '../../features/jobs/hooks'
 import { ApiError } from '../../lib/api'
@@ -65,6 +66,7 @@ export default function JobAssessmentPage() {
       />
 
       {editing === 'new' && <RoundEditor jobId={jobId} onDone={() => setEditing(null)} />}
+      {rounds && job && <RoundBuilder jobId={jobId} publishedAt={job.published_at} room={list.length < MAX_ROUNDS} />}
 
       {isLoading && <Skeleton className="h-40 w-full rounded-2xl" />}
       {rounds && list.length === 0 && editing !== 'new' && (

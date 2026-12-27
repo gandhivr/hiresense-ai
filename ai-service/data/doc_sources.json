@@ -1,0 +1,262 @@
+{
+  "about": "Official documentation pages used to check drafted answers (app/llm/sources.py). Names in `skills` match data/skills.json. Check every page with: python scripts/check_doc_sources.py",
+  "sources": [
+    {
+      "name": "Python documentation",
+      "skills": ["Python"],
+      "pages": [
+        { "title": "Data structures", "url": "https://docs.python.org/3/tutorial/datastructures.html" },
+        { "title": "Built-in types", "url": "https://docs.python.org/3/library/stdtypes.html" },
+        { "title": "Classes", "url": "https://docs.python.org/3/tutorial/classes.html" },
+        { "title": "Errors and exceptions", "url": "https://docs.python.org/3/tutorial/errors.html" },
+        { "title": "More control flow tools", "url": "https://docs.python.org/3/tutorial/controlflow.html" },
+        { "title": "Built-in functions", "url": "https://docs.python.org/3/library/functions.html" },
+        { "title": "Programming FAQ", "url": "https://docs.python.org/3/faq/programming.html" },
+        { "title": "Glossary", "url": "https://docs.python.org/3/glossary.html" }
+      ]
+    },
+    {
+      "name": "PostgreSQL documentation",
+      "skills": ["PostgreSQL", "SQL", "Relational Databases"],
+      "pages": [
+        { "title": "Table expressions", "url": "https://www.postgresql.org/docs/current/queries-table-expressions.html" },
+        { "title": "Joins between tables", "url": "https://www.postgresql.org/docs/current/tutorial-join.html" },
+        { "title": "Aggregate functions", "url": "https://www.postgresql.org/docs/current/tutorial-agg.html" },
+        { "title": "Combining queries", "url": "https://www.postgresql.org/docs/current/queries-union.html" },
+        { "title": "Select lists and DISTINCT", "url": "https://www.postgresql.org/docs/current/queries-select-lists.html" },
+        { "title": "Constraints", "url": "https://www.postgresql.org/docs/current/ddl-constraints.html" },
+        { "title": "Indexes", "url": "https://www.postgresql.org/docs/current/indexes-intro.html" },
+        { "title": "Transactions", "url": "https://www.postgresql.org/docs/current/tutorial-transactions.html" },
+        { "title": "Transaction isolation", "url": "https://www.postgresql.org/docs/current/transaction-iso.html" },
+        { "title": "SELECT", "url": "https://www.postgresql.org/docs/current/sql-select.html" },
+        { "title": "CREATE TABLE", "url": "https://www.postgresql.org/docs/current/sql-createtable.html" },
+        { "title": "Table basics", "url": "https://www.postgresql.org/docs/current/ddl-basics.html" },
+        { "title": "Views", "url": "https://www.postgresql.org/docs/current/tutorial-views.html" }
+      ]
+    },
+    {
+      "name": "MySQL documentation",
+      "skills": ["MySQL"],
+      "pages": [
+        { "title": "SELECT", "url": "https://dev.mysql.com/doc/refman/8.4/en/select.html" },
+        { "title": "JOIN", "url": "https://dev.mysql.com/doc/refman/8.4/en/join.html" },
+        { "title": "GROUP BY handling", "url": "https://dev.mysql.com/doc/refman/8.4/en/group-by-handling.html" },
+        { "title": "How MySQL uses indexes", "url": "https://dev.mysql.com/doc/refman/8.4/en/mysql-indexes.html" },
+        { "title": "InnoDB isolation levels", "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html" }
+      ]
+    },
+    {
+      "name": "Git documentation",
+      "skills": ["Git", "GitHub"],
+      "pages": [
+        { "title": "Glossary", "url": "https://git-scm.com/docs/gitglossary" },
+        { "title": "Branching and merging", "url": "https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging" },
+        { "title": "Rebasing", "url": "https://git-scm.com/book/en/v2/Git-Branching-Rebasing" },
+        { "title": "Undoing things", "url": "https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things" },
+        { "title": "Recording changes", "url": "https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository" },
+        { "title": "Working with remotes", "url": "https://git-scm.com/book/en/v2/Git-Basics-Working-with-Remotes" },
+        { "title": "Viewing the commit history", "url": "https://git-scm.com/book/en/v2/Git-Basics-Viewing-the-Commit-History" },
+        { "title": "git status", "url": "https://git-scm.com/docs/git-status" },
+        { "title": "git log", "url": "https://git-scm.com/docs/git-log" },
+        { "title": "git add", "url": "https://git-scm.com/docs/git-add" },
+        { "title": "git commit", "url": "https://git-scm.com/docs/git-commit" },
+        { "title": "git reset", "url": "https://git-scm.com/docs/git-reset" },
+        { "title": "git stash", "url": "https://git-scm.com/docs/git-stash" }
+      ]
+    },
+    {
+      "name": "Docker documentation",
+      "skills": ["Docker"],
+      "pages": [
+        { "title": "What is Docker?", "url": "https://docs.docker.com/get-started/docker-overview/" },
+        { "title": "What is a container?", "url": "https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/" },
+        { "title": "What is an image?", "url": "https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/" },
+        { "title": "docker build", "url": "https://docs.docker.com/reference/cli/docker/buildx/build/" },
+        { "title": "Dockerfile overview", "url": "https://docs.docker.com/build/concepts/dockerfile/" },
+        { "title": "Dockerfile reference", "url": "https://docs.docker.com/reference/dockerfile/" },
+        { "title": "Volumes", "url": "https://docs.docker.com/engine/storage/volumes/" },
+        { "title": "Networking", "url": "https://docs.docker.com/engine/network/" },
+        { "title": "Build cache", "url": "https://docs.docker.com/build/cache/" },
+        { "title": "Multi-stage builds", "url": "https://docs.docker.com/build/building/multi-stage/" }
+      ]
+    },
+    {
+      "name": "Kubernetes documentation",
+      "skills": ["Kubernetes"],
+      "pages": [
+        { "title": "Pods", "url": "https://kubernetes.io/docs/concepts/workloads/pods/" },
+        { "title": "Deployments", "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/" },
+        { "title": "Services", "url": "https://kubernetes.io/docs/concepts/services-networking/service/" },
+        { "title": "ConfigMaps", "url": "https://kubernetes.io/docs/concepts/configuration/configmap/" }
+      ]
+    },
+    {
+      "name": "MDN Web Docs",
+      "skills": ["JavaScript"],
+      "pages": [
+        { "title": "Closures", "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures" },
+        { "title": "Grammar and types", "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Grammar_and_types" },
+        { "title": "Functions", "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Functions" },
+        { "title": "Using promises", "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises" },
+        { "title": "Equality comparisons", "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Equality_comparisons_and_sameness" },
+        { "title": "Array", "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array" }
+      ]
+    },
+    {
+      "name": "MDN Web Docs",
+      "skills": ["HTML", "CSS"],
+      "pages": [
+        { "title": "The box model", "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model" },
+        { "title": "Handling conflicts", "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Handling_conflicts" },
+        { "title": "Flexbox", "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Flexbox" },
+        { "title": "Positioning", "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/position" },
+        { "title": "HTML elements", "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements" }
+      ]
+    },
+    {
+      "name": "MDN Web Docs",
+      "skills": ["REST API"],
+      "pages": [
+        { "title": "Overview of HTTP", "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview" },
+        { "title": "HTTP request methods", "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods" },
+        { "title": "HTTP status codes", "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status" },
+        { "title": "HTTP caching", "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching" },
+        { "title": "Idempotent", "url": "https://developer.mozilla.org/en-US/docs/Glossary/Idempotent" }
+      ]
+    },
+    {
+      "name": "React documentation",
+      "skills": ["React"],
+      "pages": [
+        { "title": "State: a component's memory", "url": "https://react.dev/learn/state-a-components-memory" },
+        { "title": "State as a snapshot", "url": "https://react.dev/learn/state-as-a-snapshot" },
+        { "title": "Synchronizing with effects", "url": "https://react.dev/learn/synchronizing-with-effects" },
+        { "title": "Rendering lists", "url": "https://react.dev/learn/rendering-lists" },
+        { "title": "Passing props", "url": "https://react.dev/learn/passing-props-to-a-component" }
+      ]
+    },
+    {
+      "name": "TypeScript handbook",
+      "skills": ["TypeScript"],
+      "pages": [
+        { "title": "Everyday types", "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html" },
+        { "title": "Narrowing", "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html" },
+        { "title": "Generics", "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html" },
+        { "title": "Utility types", "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html" }
+      ]
+    },
+    {
+      "name": "Node.js documentation",
+      "skills": ["Node.js"],
+      "pages": [
+        { "title": "The event loop", "url": "https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick" },
+        { "title": "Blocking and non-blocking", "url": "https://nodejs.org/en/learn/asynchronous-work/overview-of-blocking-vs-non-blocking" }
+      ]
+    },
+    {
+      "name": "PHP manual",
+      "skills": ["PHP"],
+      "pages": [
+        { "title": "Arrays", "url": "https://www.php.net/manual/en/language.types.array.php" },
+        { "title": "Comparison operators", "url": "https://www.php.net/manual/en/language.operators.comparison.php" },
+        { "title": "Visibility", "url": "https://www.php.net/manual/en/language.oop5.visibility.php" },
+        { "title": "Traits", "url": "https://www.php.net/manual/en/language.oop5.traits.php" }
+      ]
+    },
+    {
+      "name": "Laravel documentation",
+      "skills": ["Laravel"],
+      "pages": [
+        { "title": "Eloquent", "url": "https://laravel.com/docs/12.x/eloquent" },
+        { "title": "Routing", "url": "https://laravel.com/docs/12.x/routing" },
+        { "title": "Middleware", "url": "https://laravel.com/docs/12.x/middleware" },
+        { "title": "Migrations", "url": "https://laravel.com/docs/12.x/migrations" },
+        { "title": "Queues", "url": "https://laravel.com/docs/12.x/queues" }
+      ]
+    },
+    {
+      "name": "Django documentation",
+      "skills": ["Django"],
+      "pages": [
+        { "title": "Making queries", "url": "https://docs.djangoproject.com/en/stable/topics/db/queries/" },
+        { "title": "Models", "url": "https://docs.djangoproject.com/en/stable/topics/db/models/" },
+        { "title": "Middleware", "url": "https://docs.djangoproject.com/en/stable/topics/http/middleware/" },
+        { "title": "Migrations", "url": "https://docs.djangoproject.com/en/stable/topics/migrations/" }
+      ]
+    },
+    {
+      "name": "FastAPI documentation",
+      "skills": ["FastAPI"],
+      "pages": [
+        { "title": "First steps", "url": "https://fastapi.tiangolo.com/tutorial/first-steps/" },
+        { "title": "Path parameters", "url": "https://fastapi.tiangolo.com/tutorial/path-params/" },
+        { "title": "Request body", "url": "https://fastapi.tiangolo.com/tutorial/body/" },
+        { "title": "Dependencies", "url": "https://fastapi.tiangolo.com/tutorial/dependencies/" },
+        { "title": "Concurrency and async", "url": "https://fastapi.tiangolo.com/async/" }
+      ]
+    },
+    {
+      "name": "Flask documentation",
+      "skills": ["Flask"],
+      "pages": [
+        { "title": "Quickstart", "url": "https://flask.palletsprojects.com/en/stable/quickstart/" },
+        { "title": "Blueprints", "url": "https://flask.palletsprojects.com/en/stable/blueprints/" }
+      ]
+    },
+    {
+      "name": "pandas documentation",
+      "skills": ["Pandas"],
+      "pages": [
+        { "title": "10 minutes to pandas", "url": "https://pandas.pydata.org/docs/user_guide/10min.html" },
+        { "title": "Group by", "url": "https://pandas.pydata.org/docs/user_guide/groupby.html" },
+        { "title": "Working with missing data", "url": "https://pandas.pydata.org/docs/user_guide/missing_data.html" },
+        { "title": "Merge, join and concatenate", "url": "https://pandas.pydata.org/docs/user_guide/merging.html" }
+      ]
+    },
+    {
+      "name": "NumPy documentation",
+      "skills": ["NumPy"],
+      "pages": [
+        { "title": "The absolute basics", "url": "https://numpy.org/doc/stable/user/absolute_beginners.html" },
+        { "title": "Broadcasting", "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html" }
+      ]
+    },
+    {
+      "name": "scikit-learn documentation",
+      "skills": ["scikit-learn", "Machine Learning"],
+      "pages": [
+        { "title": "Cross-validation", "url": "https://scikit-learn.org/stable/modules/cross_validation.html" },
+        { "title": "Common pitfalls", "url": "https://scikit-learn.org/stable/common_pitfalls.html" },
+        { "title": "Metrics and scoring", "url": "https://scikit-learn.org/stable/modules/model_evaluation.html" }
+      ]
+    },
+    {
+      "name": "Redis documentation",
+      "skills": ["Redis"],
+      "pages": [
+        { "title": "Data types", "url": "https://redis.io/docs/latest/develop/data-types/" },
+        { "title": "Persistence", "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/" },
+        { "title": "Key eviction", "url": "https://redis.io/docs/latest/develop/reference/eviction/" }
+      ]
+    },
+    {
+      "name": "Java tutorials",
+      "skills": ["Java"],
+      "pages": [
+        { "title": "Inheritance", "url": "https://docs.oracle.com/javase/tutorial/java/IandI/subclasses.html" },
+        { "title": "Interfaces", "url": "https://docs.oracle.com/javase/tutorial/java/IandI/createinterface.html" },
+        { "title": "Primitive data types", "url": "https://docs.oracle.com/javase/tutorial/java/nutsandbolts/datatypes.html" },
+        { "title": "The catch or specify requirement", "url": "https://docs.oracle.com/javase/tutorial/essential/exceptions/catchOrDeclare.html" },
+        { "title": "The Set interface", "url": "https://docs.oracle.com/javase/tutorial/collections/interfaces/set.html" }
+      ]
+    },
+    {
+      "name": "GitHub documentation",
+      "skills": ["GitHub Actions", "CI/CD"],
+      "pages": [
+        { "title": "Understand GitHub Actions", "url": "https://docs.github.com/en/actions/get-started/understand-github-actions" },
+        { "title": "Workflow syntax", "url": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax" }
+      ]
+    }
+  ]
+}

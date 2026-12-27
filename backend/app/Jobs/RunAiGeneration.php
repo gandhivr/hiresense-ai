@@ -2,20 +2,19 @@
 
 namespace App\Jobs;
 
+use App\Actions\Assessments\WriteRoundDraft;
 use App\Enums\AiGenerationKind;
 use App\Enums\AnalysisStatus;
 use App\Enums\AttemptStatus;
-use App\Enums\QuestionType;
-use App\Http\Requests\Assessments\QuestionRequest;
 use App\Models\AiGeneration;
 use App\Services\Ai\AiClient;
 use App\Services\Ai\AiRequestRejected;
+use App\Services\Ai\DraftedQuestions;
 use App\Services\Ai\LlmPayload;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /** Asks the AI service's language model to write one piece of text, and stores it with its model and prompt version. */
@@ -42,10 +41,6 @@ class RunAiGeneration implements ShouldQueue
 
     private const VERDICTS = ['covered', 'partly', 'not_covered', 'unclear'];
 
-    private const ABOUT = ['resume', 'gap', 'responsibility'];
-
-    private const CHECKED = ['agreed', 'disagreed', 'not_checked'];
-
     public function __construct(public int $generationId) {}
 
     /** @return list<int> */
@@ -63,6 +58,13 @@ class RunAiGeneration implements ShouldQueue
 
         if ($generation->kind === AiGenerationKind::AnswerMarks) {
             $this->suggestNextMark($generation, $ai);
+
+            return;
+        }
+        if ($generation->kind === AiGenerationKind::RoundDraft) {
+            if ((new WriteRoundDraft($ai))->next($generation)) {
+                self::dispatch($generation->id);
+            }
 
             return;
         }
@@ -92,6 +94,11 @@ class RunAiGeneration implements ShouldQueue
     {
         $generation = AiGeneration::find($this->generationId);
         if ($generation && ! $generation->status->isFinished()) {
+            if ($generation->kind === AiGenerationKind::RoundDraft && $generation->content['questions'] !== []) {
+                app(WriteRoundDraft::class)->finish($generation, WriteRoundDraft::STOPPED_MESSAGE);
+
+                return;
+            }
             $this->markFailed($generation, ($generation->content['items'] ?? []) === [] ? self::UNAVAILABLE_MESSAGE : self::STOPPED_MESSAGE);
         }
     }
@@ -121,7 +128,7 @@ class RunAiGeneration implements ShouldQueue
             try {
                 $result = $payload === null ? null : $ai->llm($generation->kind, $payload, $generation->correlation_id);
                 $items[] = ['position' => $left[0]] + ($result === null ? ['error' => self::GONE_MESSAGE] : self::suggestion($result, $payload));
-                $meta = is_array($result['meta'] ?? null) ? self::writer($result['meta']) : [];
+                $meta = is_array($result['meta'] ?? null) ? AiGeneration::writer($result['meta']) : [];
             } catch (AiRequestRejected $e) {
                 if ($e->errorCode === 'llm_disabled') {
                     $this->markFailed($generation, $e->getMessage());
@@ -171,8 +178,8 @@ class RunAiGeneration implements ShouldQueue
                     'marks_awarded' => $generation->assessmentAttempt?->marks_awarded,
                 ],
                 AiGenerationKind::InterviewDraft, AiGenerationKind::QuestionDrafts => $content = ($generation->content ?? [])
-                    + self::drafts($result['questions'] ?? [], $generation->kind === AiGenerationKind::InterviewDraft, (int) ($meta['dropped'] ?? 0)),
-                AiGenerationKind::AnswerMarks => null, // stored answer by answer in suggestNextMark()
+                    + DraftedQuestions::parse($result['questions'] ?? [], $generation->kind === AiGenerationKind::InterviewDraft, (int) ($meta['dropped'] ?? 0)),
+                AiGenerationKind::AnswerMarks, AiGenerationKind::RoundDraft => null, // stored part by part
             };
 
             $generation->forceFill([
@@ -180,23 +187,8 @@ class RunAiGeneration implements ShouldQueue
                 'content' => $content,
                 'error_message' => null,
                 'completed_at' => now(),
-            ] + self::writer($meta))->save();
+            ] + AiGeneration::writer($meta))->save();
         });
-    }
-
-    /**
-     * Which model and prompt wrote it.
-     *
-     * @param  array<string, mixed>  $meta
-     * @return array<string, string|null>
-     */
-    private static function writer(array $meta): array
-    {
-        return [
-            'provider' => Str::limit((string) ($meta['provider'] ?? ''), 20, '') ?: null,
-            'model' => Str::limit((string) ($meta['model'] ?? ''), 80, '') ?: null,
-            'prompt_version' => Str::limit((string) ($meta['prompt_version'] ?? ''), 20, '') ?: null,
-        ];
     }
 
     private function storeQuestions(AiGeneration $generation, mixed $questions): void
@@ -312,63 +304,6 @@ class RunAiGeneration implements ShouldQueue
             'went_well' => $notes($result['went_well'] ?? [], 3, 300),
             'missed' => $notes($result['missed'] ?? [], $questions, 1500), // written by code, for every question
             'to_ask' => self::strings($result['to_ask'] ?? [], 3, 240),
-        ];
-    }
-
-    /**
-     * Drafted questions, in the shape the question form takes. One the form would refuse is left out:
-     * nobody should be offered a draft they can't add.
-     *
-     * @return array{questions: list<array<string, mixed>>, dropped: int}
-     */
-    private static function drafts(mixed $items, bool $interview, int $dropped): array
-    {
-        $given = collect(is_array($items) ? $items : [])->filter(fn ($q) => is_array($q))->take(8);
-        $questions = $given->map(fn ($q) => self::draft($q, $interview))->filter()->values();
-
-        return ['questions' => $questions->all(), 'dropped' => $dropped + $given->count() - $questions->count()];
-    }
-
-    /**
-     * @param  array<string, mixed>  $q
-     * @return array<string, mixed>|null
-     */
-    private static function draft(array $q, bool $interview): ?array
-    {
-        $choice = ($q['type'] ?? null) === QuestionType::SingleChoice->value;
-        if ($interview && $choice) {
-            return null; // an interview is answered in writing
-        }
-        $points = collect(is_array($q['key_points'] ?? null) ? $q['key_points'] : [])
-            ->filter(fn ($p) => is_array($p) && is_string($p['text'] ?? null))
-            ->take(10)
-            ->map(fn ($p) => ['text' => Str::limit(trim($p['text']), 300, ''), 'marks' => 1])
-            ->values();
-        $input = [
-            'type' => $q['type'] ?? null,
-            'topic' => is_string($q['topic'] ?? null) ? Str::limit($q['topic'], 80, '') : null,
-            'body' => $q['body'] ?? null,
-            'marks' => $choice ? 1 : max(1, $points->count()),
-            'options' => $choice ? self::strings($q['options'] ?? [], 8, 500) : null,
-            'correct' => $choice && is_int($q['correct_option'] ?? null) ? [$q['correct_option']] : null,
-            'key_points' => $choice ? null : $points->all(),
-            'code_language' => is_string($q['code_language'] ?? null) ? Str::limit($q['code_language'], 30, '') : null,
-        ];
-        try {
-            QuestionRequest::validateInput($input);
-        } catch (ValidationException) {
-            return null;
-        }
-
-        $about = is_array($q['about'] ?? null) ? $q['about'] : [];
-
-        return $input + [
-            'about' => in_array($about['kind'] ?? null, self::ABOUT, true) && is_string($about['text'] ?? null)
-                ? ['kind' => $about['kind'], 'text' => Str::limit($about['text'], 600, '')]
-                : null,
-            'reason' => $choice && is_string($q['reason'] ?? null) ? Str::limit($q['reason'], 300, '') : null,
-            // Whether the model picked the same option again without seeing the key. A hint, not proof.
-            'checked' => $choice ? (in_array($q['checked'] ?? null, self::CHECKED, true) ? $q['checked'] : 'not_checked') : null,
         ];
     }
 

@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 class AssessmentQuestion extends Model
 {
-    /** organization_id and created_by are set in code. */
+    /** organization_id, created_by, ai_drafted and source are set in code. */
     protected $fillable = ['type', 'topic', 'body', 'options', 'correct_options', 'key_points', 'code_language', 'marks'];
 
     protected function casts(): array
@@ -25,7 +25,23 @@ class AssessmentQuestion extends Model
             'correct_options' => 'array',
             'key_points' => 'array',
             'marks' => 'integer',
+            'ai_drafted' => 'boolean',
+            'source' => 'array',
         ];
+    }
+
+    /**
+     * Puts a question in an organization's bank.
+     *
+     * @param  array<string, mixed>  $attributes  from QuestionRequest
+     * @param  array<string, string|null>|null  $source  documentation that backs the answer, if it was looked up
+     */
+    public static function addTo(int $organizationId, array $attributes, ?int $userId, bool $aiDrafted = false, ?array $source = null): self
+    {
+        $question = new self($attributes);
+        $question->forceFill(['organization_id' => $organizationId, 'created_by' => $userId, 'ai_drafted' => $aiDrafted, 'source' => $source])->save();
+
+        return $question;
     }
 
     public function organization(): BelongsTo

@@ -46,8 +46,10 @@ PROMPT_VERSIONS = {
     "answer_marks": "mark-1",
     "assessment_summary": "notes-1",
     # And these two in drafts.py.
-    "interview_draft": "draft-1",
+    "interview_draft": "draft-2",
     "question_drafts": "bank-1",
+    "verified_questions": "bank-1/docs-1",
+    "job_interview": "job-1",
 }
 
 SYSTEM = """You write short, practical text for HireSense, a careers platform.

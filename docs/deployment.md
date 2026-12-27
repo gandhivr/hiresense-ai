@@ -48,6 +48,7 @@ openssl rand -hex 32                       # AI_SERVICE_TOKEN
 | `DOMAIN` | Your domain without `https://`, for example `hiresense.example.com` |
 | `APP_KEY`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `AI_SERVICE_TOKEN` | The generated values. Keep a copy somewhere safe: without `APP_KEY` you can't read sessions, and without the database passwords you can't restore a backup |
 | `AI_LLM_PROVIDER` | `none`, `anthropic` or `ollama` (see [AI writing on a server](#ai-writing-on-a-server)) |
+| `AI_GEMINI_API_KEY` | Optional: Google's Gemini writes the test questions (same section) |
 | `HTTP_PORT`, `HIRESENSE_DEMO_DATA` | Not used here. The production file publishes no `HTTP_PORT` and forces demo data off |
 
 ## 2. Start it
@@ -147,7 +148,7 @@ Then run `docker compose up -d` again (with `COMPOSE_FILE` set as in step 2). Mo
 
 ## AI writing on a server
 
-Matching, scores, evidence and assessments never need a language model. Only the AI writing features do: interview practice and resume wording for candidates; for hiring teams, the evidence summary, suggested marks, test summaries, and drafted questions for interviews and the question bank.
+Matching, scores, evidence and assessments never need a language model. Only the AI writing features do: interview practice and resume wording for candidates; for hiring teams, the evidence summary, suggested marks, test summaries, and drafted questions for interviews, the question bank and whole rounds.
 
 | `AI_LLM_PROVIDER` | What it means |
 |---|---|
@@ -155,7 +156,14 @@ Matching, scores, evidence and assessments never need a language model. Only the
 | `anthropic` | The Claude API. Set `AI_ANTHROPIC_API_KEY` from [console.anthropic.com](https://console.anthropic.com). Each request is billed to that account. Resume lines, job text and, for suggested marks and test summaries, a candidate's test answers are sent to Anthropic. The resume header with the name and contact lines is not, and emails, phone numbers and links are removed first. Say this in your privacy notice |
 | `ollama` | A model on the server itself: `docker compose --profile ollama up -d`, then `docker compose exec ollama ollama pull llama3.2`. Nothing leaves the server, but it needs memory and is slow without a graphics card |
 
-After changing it, run `docker compose up -d` again.
+**Test questions can come from Gemini instead.** Set `AI_GEMINI_API_KEY` to a key from [Google AI Studio](https://aistudio.google.com/apikey); this works with any setting above, including `none`. Gemini gets a job's title, skills and duties, or a topic a recruiter types, and never a resume or a test answer. Before you use it on a public site:
+- On the free plan, Google may use what it is sent, and people may read it. Use the paid plan if job descriptions can hold anything confidential.
+- Google requires the paid plan for apps offered to people in the EEA, the UK or Switzerland, and an adult to hold the key.
+- The privacy page names Google by itself once the key is set.
+
+The AI service also downloads public documentation pages to compare answers with. If the server has no internet access, set `AI_SOURCE_CHECK=false`. To stop drafting rounds by itself when a job is published, set `AUTO_DRAFT_ROUNDS=false`.
+
+After changing any of these, run `docker compose up -d` again.
 
 ## Know this before going public
 

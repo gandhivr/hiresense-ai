@@ -27,6 +27,7 @@ Career and recruitment platform. Candidates see how their resume matches a job, 
 - Assess applicants in rounds (for example aptitude, then technical) from the organization's question bank, which can start from 19 hand-checked sample questions. Invite an applicant to a round, with extra time when they ask for it. Choice answers mark themselves; written and code answers are marked by the team against a marking guide. Results never move an application on their own.
 - Prepare a written interview for one applicant: questions about their own resume and the job, written by hand or started from an AI draft. The applicant answers in writing, one question at a time.
 - Draft questions with the optional AI, for an interview or for the question bank. Each draft shows what it is about, and nothing is used until a person has checked and added it. A small local model gets some answer keys wrong, and the page says so.
+- Get a whole round drafted from the job. When a job is published, the optional AI drafts a technical test on its required skills and an interview on its duties, using the team's own questions first. Answers are compared with official documentation, and the page shows the quote and the link when it finds one. The recruiter reads the questions, changes or removes some, and approves the round with one click. Until then no candidate can get it.
 - Ask the optional AI for help with marking: it suggests marks for written and code answers, key point by key point, with the candidate's own words quoted. A person accepts or changes every mark. Once a test is marked, it can also write a short summary: where marks were lost, what went well and what to ask next.
 - Allow a retest, with a reason, when something went wrong (for example, the internet stopped). Every try is kept with its own answers and marks, and the new one uses questions the candidate hasn't seen first, if the round has more.
 - Monitor a test: it asks for full screen, covers the questions when the candidate opens another tab or program, blocks copying, pasting and printing, and shows their name across the page. The team sees what was noticed as facts next to the answers.
@@ -169,10 +170,11 @@ For a public server, `docker-compose.prod.yml` adds Caddy in front for HTTPS: se
 
 ## AI writing (optional)
 
-Practice interview questions, clearer resume wording, evidence notes for the hiring team, suggested marks and test summaries are written by a language model. Matching never uses one, and with AI writing switched off (`AI_LLM_PROVIDER=none`, the default) these features are simply hidden. Set it in `ai-service/.env`, then restart the AI service:
+Practice interview questions, clearer resume wording, evidence notes for the hiring team, suggested marks, test summaries and drafted test questions are written by a language model. Matching never uses one, and with AI writing switched off (`AI_LLM_PROVIDER=none`, the default) these features are simply hidden. Set it in `ai-service/.env`, then restart the AI service:
 
 - **A model on this computer (free; resume text and test answers stay on the machine):** install [Ollama](https://ollama.com), run `ollama pull llama3.2`, and set `AI_LLM_PROVIDER=ollama`. Answers take from 20 seconds to a minute or two, depending on the graphics card.
 - **The Claude API (faster; sends job text, and redacted resume lines and test answers, to Anthropic, billed per use):** set `AI_LLM_PROVIDER=anthropic`. For credentials, sign in once with `ant auth login` (the SDK finds that sign-in by itself), or set `ANTHROPIC_API_KEY` (or `AI_ANTHROPIC_API_KEY` in `ai-service/.env`). The default model is `claude-opus-5-5` with low effort, and server-side refusal fallback is on.
+- **Google's Gemini, for test questions only (optional, next to either of the above):** set `AI_GEMINI_API_KEY` to a key from [Google AI Studio](https://aistudio.google.com/apikey). It gets a job's title, skills and duties, never a resume, a test answer or a name. On the free plan Google may read what it is sent.
 
 All settings, the guardrails and the API are in [docs/ai-service.md](docs/ai-service.md#ai-writing-phase-6).
 

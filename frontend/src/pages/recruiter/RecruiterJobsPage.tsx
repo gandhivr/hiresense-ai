@@ -4,6 +4,7 @@ import { Icon } from '../../components/icons'
 import { EmptyState, ErrorNote, PageHeader, Pagination, SkillChips, StatusBadge } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 import { btn } from '../../lib/styles'
+import { useAiStatus } from '../../features/ai/hooks'
 import { useJobAction, useRecruiterJobs } from '../../features/jobs/hooks'
 import type { Job, JobStatus } from '../../features/jobs/types'
 import { ApiError } from '../../lib/api'
@@ -19,6 +20,8 @@ export default function RecruiterJobsPage() {
   const [status, setStatus] = useState<JobStatus | ''>('')
   const [page, setPage] = useState(1)
   const { data, isLoading, error } = useRecruiterJobs(status, page)
+  const { data: ai } = useAiStatus()
+  const [published, setPublished] = useState<Job | null>(null)
 
   return (
     <section className="space-y-6">
@@ -51,6 +54,18 @@ export default function RecruiterJobsPage() {
         ))}
       </div>
 
+      {published && ai?.auto_draft_rounds && ai.question_writer.ready && (
+        <p role="status" className="flex items-start gap-2 rounded-2xl border border-brand-200/70 bg-brand-50/50 p-4 text-sm text-brand-800">
+          <Icon name="sparkles" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            “{published.title}” is published. If it has no assessment rounds yet, the AI is now drafting a technical test and an interview for
+            it.{' '}
+            <Link to={`/recruiter/jobs/${published.id}/assessment`} className={btn.link}>
+              Read and approve them
+            </Link>
+          </span>
+        </p>
+      )}
       <ErrorNote error={error} />
       {isLoading && <p className="text-slate-500">Loading jobs…</p>}
       {data && data.data.length === 0 && (
@@ -62,14 +77,14 @@ export default function RecruiterJobsPage() {
       )}
 
       <ul className="space-y-3">
-        {data?.data.map((job) => <RecruiterJobRow key={job.id} job={job} />)}
+        {data?.data.map((job) => <RecruiterJobRow key={job.id} job={job} onFirstPublish={setPublished} />)}
       </ul>
       {data && <Pagination page={data.meta.current_page} lastPage={data.meta.last_page} onChange={setPage} />}
     </section>
   )
 }
 
-function RecruiterJobRow({ job }: { job: Job }) {
+function RecruiterJobRow({ job, onFirstPublish }: { job: Job; onFirstPublish: (job: Job) => void }) {
   const action = useJobAction()
   const [error, setError] = useState<string | null>(null)
 
@@ -79,7 +94,10 @@ function RecruiterJobRow({ job }: { job: Job }) {
     setError(null)
     action.mutate(
       { id: job.id, action: kind },
-      { onError: (e) => setError(e instanceof ApiError ? (Object.values(e.fieldErrors)[0]?.[0] ?? e.message) : 'Action failed.') },
+      {
+        onSuccess: () => kind === 'publish' && job.status === 'draft' && onFirstPublish(job),
+        onError: (e) => setError(e instanceof ApiError ? (Object.values(e.fieldErrors)[0]?.[0] ?? e.message) : 'Action failed.'),
+      },
     )
   }
 

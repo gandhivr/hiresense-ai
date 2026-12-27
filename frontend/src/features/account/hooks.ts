@@ -38,6 +38,8 @@ export interface Site {
   /** off: no AI writing; local: a model on the server; external: a hosted provider; unknown: no answer. */
   ai_writing: 'off' | 'local' | 'external' | 'unknown'
   ai_provider: string | null
+  /** Another hosted provider that writes test questions, from jobs only. */
+  question_ai_provider: string | null
 }
 
 interface Message {

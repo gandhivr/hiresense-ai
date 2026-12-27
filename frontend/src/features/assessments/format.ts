@@ -28,11 +28,19 @@ export const INTERVIEW_TYPES: QuestionType[] = ['long_text', 'short_text', 'code
 export const ABOUT_LABEL: Record<QuestionAbout['kind'], string> = {
   resume: 'From their resume',
   gap: 'A skill the job asks for',
+  skill: 'A skill the job asks for',
   responsibility: 'A duty of the job',
 }
 
 /** Whole minutes for each question, for the team setting up a timed interview. Null when there are no questions. */
 export const minutesEach = (minutes: number, questions: number) => (questions > 0 ? Math.floor(minutes / questions) : null)
+
+/** Minutes a question of each type usually needs, for a first suggestion. */
+const USUAL_MINUTES: Record<QuestionType, number> = { single_choice: 1.5, multiple_choice: 1.5, short_text: 3, long_text: 6, code: 12 }
+
+/** A time to start from for these questions, in steps of five. The shortest a round can be is 5. */
+export const suggestedMinutes = (types: QuestionType[]) =>
+  Math.max(5, Math.ceil(types.reduce((sum, t) => sum + USUAL_MINUTES[t], 0) / 5) * 5)
 
 /** The candidate's words for each status. */
 export const CANDIDATE_STATUS: Record<AttemptStatus, string> = {

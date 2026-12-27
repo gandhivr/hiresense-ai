@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Practice sets and resume suggestions belong to the candidate who asked for them. A recruiter
  * summary, or a draft of interview questions, belongs to the application, so the hiring team sees
- * it and the candidate doesn't. Drafts for the question bank belong to the recruiter who asked.
+ * it and the candidate doesn't. Drafts for the question bank belong to the recruiter who asked,
+ * and a drafted round to whoever may edit the job.
  * Anyone else gets 404, so nothing confirms the text exists.
  */
 class AiGenerationPolicy
@@ -25,6 +26,11 @@ class AiGenerationPolicy
             return $generation->user_id === $user->id && $user->isRecruiter() && $user->belongsToOrganization($generation->organization_id)
                 ? Response::allow()
                 : Response::denyAsNotFound();
+        }
+        if ($generation->kind === AiGenerationKind::RoundDraft) {
+            $job = $generation->jobPosting;
+
+            return $job && Gate::forUser($user)->allows('update', $job) ? Response::allow() : Response::denyAsNotFound();
         }
         $application = $generation->application;
 

@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     anthropic_effort: Literal["", "low", "medium", "high"] = "low"  # "" leaves the model's default
     anthropic_api_key: SecretStr | None = None
 
+    # Test questions (Phase 11). With a Gemini key, Gemini writes them from skill names and a job's duties;
+    # without one, the model above does. Resumes, answers and names never go to Gemini.
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_thinking: Literal["low", "medium", "high"] = "low"
+    # Compare drafted answers with the official documentation pages in data/doc_sources.json.
+    source_check: bool = True
+
 
 @lru_cache
 def get_settings() -> Settings:

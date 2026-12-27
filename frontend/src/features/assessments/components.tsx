@@ -1,4 +1,5 @@
 import { Icon } from '../../components/icons'
+import type { AnswerSource } from '../ai/hooks'
 import { ABOUT_LABEL, CANDIDATE_STATUS, formatMarks, isChoice, STATUS_TONE, TEAM_STATUS } from './format'
 import type { AttemptStatus, Question, QuestionAbout } from './hooks'
 
@@ -28,6 +29,21 @@ export function QuestionBasis({ about, aiDrafted }: { about?: QuestionAbout | nu
       {about && aiDrafted && ' · '}
       {aiDrafted && 'Drafted with AI, checked by your team'}
     </p>
+  )
+}
+
+/** The documentation that says the same as an answer. A link to read, never "correct". */
+export function SourceNote({ source: s }: { source?: AnswerSource | null }) {
+  if (s?.result !== 'supported' || !s.url) return null
+  return (
+    <div className="rounded-xl bg-brand-50/60 px-3 py-2 text-xs leading-relaxed text-slate-700 ring-1 ring-brand-100">
+      <span className="font-semibold">{s.source ?? 'Documentation'}:</span> {s.quote && `“${s.quote}” `}
+      <a href={s.url} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline underline-offset-2">
+        {s.title ?? 'Open the page'}
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+      <span className="text-slate-500"> Read it to be sure.</span>
+    </div>
   )
 }
 

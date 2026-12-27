@@ -68,7 +68,8 @@ def _questions(n_tech=3, n_beh=2, n_sc=2):
 
 def test_status_when_switched_off(client, auth):
     body = client.get("/internal/v1/llm/status", headers=auth).json()
-    assert body == {"enabled": False, "provider": None, "model": None, "ready": False, "message": "AI writing features are switched off."}
+    off = {"enabled": False, "provider": None, "model": None, "ready": False, "message": "AI writing features are switched off."}
+    assert body == {**off, "question_writer": off, "source_check": False}
 
 
 def test_endpoints_refuse_cleanly_when_switched_off(client, auth):

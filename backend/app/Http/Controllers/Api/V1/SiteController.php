@@ -15,6 +15,7 @@ class SiteController extends Controller
     public function __invoke(AiFeatures $features): JsonResponse
     {
         $ai = $features->status();
+        $writer = $ai['question_writer'];
 
         return response()->json(['data' => [
             'privacy_contact' => config('hiresense.privacy_contact') ?: null,
@@ -29,6 +30,8 @@ class SiteController extends Controller
                 default => 'external',
             },
             'ai_provider' => $ai['enabled'] && ! $ai['runs_locally'] ? $ai['provider'] : null,
+            // Another provider that writes test questions, from a job's title, skills and duties only.
+            'question_ai_provider' => $writer['enabled'] && ! $writer['runs_locally'] ? $writer['provider'] : null,
         ]]);
     }
 }

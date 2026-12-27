@@ -16,6 +16,12 @@ return [
         'per_page' => 15,
     ],
 
+    'assessments' => [
+        // Draft a technical and an interview round when a job is first published, if an AI model is ready.
+        // A recruiter still checks and approves each one.
+        'auto_draft' => (bool) env('AUTO_DRAFT_ROUNDS', true),
+    ],
+
     // Demo accounts (password "password") and the demo story. On by default everywhere except
     // production; set HIRESENSE_DEMO_DATA=true to allow them on a production build that only
     // runs on your own computer, such as the local Docker stack. Never on a public server.

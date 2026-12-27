@@ -17,6 +17,8 @@ flowchart LR
     scheduler["Scheduler<br/>closes timed-out assessments,<br/>prunes the activity log"]
     ai["AI service<br/>FastAPI, internal only"]
     llm["Optional language model<br/>Ollama (local) or Claude API"]
+    gemini["Optional: Gemini API<br/>test questions only"]
+    docs["Public documentation pages"]
 
     browser -->|"cookies + CSRF"| static
     browser -->|"/api, /sanctum"| api
@@ -28,6 +30,8 @@ flowchart LR
     worker -->|"X-Internal-Token,<br/>X-Correlation-ID"| ai
     scheduler --> db
     ai -.->|"AI writing only"| llm
+    ai -.->|"job title, skills, duties"| gemini
+    ai -.->|"reads fixed pages"| docs
 ```
 
 | Part | Owns | Never does |
@@ -101,7 +105,7 @@ sequenceDiagram
 
 ## AI writing
 
-The language model is called only for wording: interview practice, clearer resume lines, short notes for the hiring team, and suggested marks for test answers. It never sees a name or contact line, and it never decides a fact or a mark: it says which key points an answer covers and where, code works out the marks, and a person accepts or changes them.
+The language model is called only for wording: interview practice, clearer resume lines, short notes for the hiring team, and suggested marks for test answers. It never sees a name or contact line, and it never decides a fact or a mark: it says which key points an answer covers and where, code works out the marks, and a person accepts or changes them. Test questions can be written by a second model, Google's Gemini, which gets a job's title, skills and duties and nothing about a person. Code plans the round, compares answers with official documentation, and a recruiter approves the round before any candidate can get it.
 
 ```mermaid
 flowchart LR
@@ -118,7 +122,7 @@ The overview the hiring team reads is computed from the analysis, not written by
 
 | Decision | Why |
 |---|---|
-| **Matching is deterministic code**, the language model optional | Testable (207 Python tests, a labelled evaluation set), free to run, works offline, and the demo can't break because an API is down |
+| **Matching is deterministic code**, the language model optional | Testable (244 Python tests, a labelled evaluation set), free to run, works offline, and the demo can't break because an API is down |
 | **One skill taxonomy** (`ai-service/data/skills.json`, 284 skills, 650+ spellings) read by both Python and Laravel | Matching quality depends on it more than on any model; one file means one truth |
 | **Estimates, never verdicts.** No ranking, no automatic rejection | A score is a reading aid with its evidence. People decide, and every stage change records who made it |
 | **Sanctum SPA cookies**, not tokens in `localStorage` | An XSS bug can't steal a session it can't read; CSRF is handled by Sanctum |

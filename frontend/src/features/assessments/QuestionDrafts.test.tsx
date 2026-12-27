@@ -22,6 +22,9 @@ const draft = (over: Partial<DraftedQuestion>): DraftedQuestion => ({
   about: null,
   reason: 'DISTINCT keeps one of each row.',
   checked: 'agreed',
+  source: null,
+  question_id: null,
+  edited: false,
   ...over,
 })
 
@@ -73,13 +76,14 @@ type Call = { url: string; method: string; body: unknown }
 
 function serve({ enabled = true, bank = null, interview = plan() }: { enabled?: boolean; bank?: AiGeneration | null; interview?: InterviewPlan }) {
   const calls: Call[] = []
+  const model = { enabled, ready: enabled, provider: 'ollama', model: 'llama3.2', message: '', runs_locally: true }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url: String(url), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null })
       const path = String(url)
       const data = path.endsWith('/ai/status')
-        ? { enabled, ready: enabled, provider: 'ollama', model: 'llama3.2', message: '', runs_locally: true }
+        ? { ...model, question_writer: model, source_check: false, auto_draft_rounds: false }
         : path.includes('/ai/generations/')
           ? (bank ?? interview.draft)
           : path.endsWith('/questions/drafts')

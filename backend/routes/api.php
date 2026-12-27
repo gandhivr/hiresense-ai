@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\QuestionDraftController;
 use App\Http\Controllers\Api\V1\RecruiterApplicationController;
 use App\Http\Controllers\Api\V1\RecruiterAssessmentController;
 use App\Http\Controllers\Api\V1\RecruiterJobController;
+use App\Http\Controllers\Api\V1\RoundDraftController;
 use App\Http\Controllers\Api\V1\ResumeController;
 use App\Http\Controllers\Api\V1\ResumeSkillController;
 use App\Http\Controllers\Api\V1\SiteController;
@@ -167,6 +168,15 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('recruiter/applications/{application}/rounds/{round}/drafts', [QuestionDraftController::class, 'storeForInterview'])
                 ->whereNumber(['application', 'round'])->middleware('throttle:ai');
             Route::patch('recruiter/drafts/{generation}', [QuestionDraftController::class, 'update'])->whereNumber('generation')->middleware('throttle:writes');
+
+            // Whole rounds drafted from the job (Phase 11). A person approves each one.
+            Route::get('recruiter/jobs/{job}/round-drafts', [RoundDraftController::class, 'index'])->whereNumber('job');
+            Route::post('recruiter/jobs/{job}/round-drafts', [RoundDraftController::class, 'store'])->whereNumber('job')->middleware('throttle:ai');
+            Route::middleware('throttle:writes')->group(function () {
+                Route::put('recruiter/round-drafts/{generation}/questions/{index}', [RoundDraftController::class, 'updateQuestion'])->whereNumber(['generation', 'index']);
+                Route::post('recruiter/round-drafts/{generation}/approve', [RoundDraftController::class, 'approve'])->whereNumber('generation');
+                Route::delete('recruiter/round-drafts/{generation}', [RoundDraftController::class, 'destroy'])->whereNumber('generation');
+            });
 
             // Assessments (Phase 10): the question bank, a job's rounds, invitations and marking.
             Route::get('recruiter/questions', [QuestionBankController::class, 'index']);

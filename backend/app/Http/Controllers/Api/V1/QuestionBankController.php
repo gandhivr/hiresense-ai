@@ -63,7 +63,7 @@ class QuestionBankController extends Controller
                 $drafts->add(...$draft, kind: AiGenerationKind::QuestionDrafts, link: ['organization_id' => $org->id, 'user_id' => $request->user()->id]);
             }
 
-            return $this->create($org, $request->questionAttributes(), $request->user()->id);
+            return AssessmentQuestion::addTo($org->id, $request->questionAttributes(), $request->user()->id, aiDrafted: $draft !== null);
         });
         Audit::record(AuditAction::QuestionSaved, $question, ['type' => $question->type->value, 'new' => true, 'ai_drafted' => $draft !== null]);
 
@@ -73,7 +73,11 @@ class QuestionBankController extends Controller
     public function update(QuestionRequest $request, AssessmentQuestion $question): AssessmentQuestionResource
     {
         Gate::authorize('manage', $question);
-        $question->fill($request->questionAttributes())->save();
+        $question->fill($request->questionAttributes());
+        if ($question->isDirty(['body', 'options', 'correct_options', 'key_points'])) {
+            $question->source = null; // what the documentation backed was the old wording
+        }
+        $question->save();
         Audit::record(AuditAction::QuestionSaved, $question, ['type' => $question->type->value, 'new' => false]);
 
         return new AssessmentQuestionResource($question->loadCount('rounds'));
@@ -100,21 +104,10 @@ class QuestionBankController extends Controller
 
         $userId = $request->user()->id;
         $created = DB::transaction(fn () => collect(SampleQuestions::all())
-            ->map(fn (array $sample) => $this->create($org, QuestionRequest::validateInput($sample), $userId)));
+            ->map(fn (array $sample) => AssessmentQuestion::addTo($org->id, QuestionRequest::validateInput($sample), $userId)));
         Audit::record(AuditAction::QuestionSaved, null, ['samples' => $created->count()]);
 
         return response()->json(['data' => ['added' => $created->count()]], 201);
-    }
-
-    /** @param array<string, mixed> $attributes */
-    private function create(Organization $org, array $attributes, int $userId): AssessmentQuestion
-    {
-        $question = new AssessmentQuestion($attributes);
-        $question->organization_id = $org->id;
-        $question->created_by = $userId;
-        $question->save();
-
-        return $question;
     }
 
     private function organization(Request $request): Organization

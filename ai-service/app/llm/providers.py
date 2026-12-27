@@ -1,4 +1,5 @@
-"""One interface for the language model, whichever runs it: Ollama on this computer, or the Claude API.
+"""One interface for the language model, whichever runs it: Ollama on this computer, the Claude API, or
+(for test questions only) Gemini, in gemini.py.
 
 A provider takes a system prompt, one user message and a JSON schema, and returns the model's JSON
 text. Checking that text is the caller's job (tasks.py). Errors become LLMError with a code:
@@ -12,11 +13,12 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from functools import lru_cache
-from typing import Protocol
+from typing import Annotated, Protocol
 
 import httpx
+from fastapi import Depends
 
 from app.config import Settings, get_settings
 
@@ -216,12 +218,36 @@ def build_provider(settings: Settings) -> LLMProvider | None:
     return None
 
 
-@lru_cache
-def _cached_provider(settings_id: int) -> LLMProvider | None:
-    return build_provider(get_settings())
+def _build_question_writer(settings: Settings) -> LLMProvider | None:
+    key = settings.gemini_api_key.get_secret_value().strip() if settings.gemini_api_key else ""
+    if not key:
+        return None
+    from app.llm.gemini import GeminiProvider  # it imports this module
+
+    return GeminiProvider(key, settings.gemini_model, settings.gemini_thinking, min(settings.llm_timeout, 90.0))
+
+
+_remembered: dict[Callable, tuple[Settings, LLMProvider | None]] = {}
+
+
+def _once(build: Callable[[Settings], LLMProvider | None]) -> LLMProvider | None:
+    """What `build` makes of the current settings, made once. The settings object is kept and compared itself:
+    its id() can belong to a new object after the old one is gone."""
+    settings = get_settings()
+    known = _remembered.get(build)
+    if known is None or known[0] is not settings:
+        known = _remembered[build] = (settings, build(settings))
+    return known[1]
 
 
 def get_provider() -> LLMProvider | None:
     """The configured provider, or None when language-model features are switched off.
     (A FastAPI dependency: tests override it with a fake.)"""
-    return _cached_provider(id(get_settings()))
+    return _once(build_provider)
+
+
+def get_question_writer(provider: Annotated[LLMProvider | None, Depends(get_provider)]) -> LLMProvider | None:
+    """Who writes test questions: Gemini when it has a key, otherwise the configured provider.
+
+    Only for requests that hold no resume, no answer and nobody's name, because Gemini runs at Google."""
+    return _once(_build_question_writer) or provider

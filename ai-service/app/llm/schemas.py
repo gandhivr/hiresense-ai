@@ -9,12 +9,18 @@ from pydantic import Field
 from app.schemas import Evidence, ResumeEducation, _Model
 
 
-class LLMStatus(_Model):
+class WriterStatus(_Model):
     enabled: bool
     provider: str | None
     model: str | None
     ready: bool
     message: str
+
+
+class LLMStatus(WriterStatus):
+    # Who writes test questions. The same model, unless Gemini has a key.
+    question_writer: WriterStatus
+    source_check: bool  # drafted answers are compared with official documentation
 
 
 class LLMMeta(_Model):
@@ -212,7 +218,7 @@ class InterviewDraftRequest(_Model):
 class DraftBasis(_Model):
     """What a question is about: chosen by code, never written by the model."""
 
-    kind: Literal["resume", "gap", "responsibility"]
+    kind: Literal["resume", "gap", "responsibility", "skill"]  # skill: one the job asks for, with no resume involved
     text: str  # the resume line, the skill or the duty, as it was passed in
 
 
@@ -229,6 +235,15 @@ class InterviewDraftResponse(_Model):
     questions: list[DraftedInterviewQuestion]
 
 
+class JobInterviewRequest(_Model):
+    """Interview questions for everyone who applies. There is no field for a resume, on purpose."""
+
+    job: LLMJob
+    avoid: list[str] = Field(default_factory=list, max_length=60)
+    used: list[str] = Field(default_factory=list, max_length=60)  # duties and skills already asked about
+    count: int = Field(default=5, ge=1, le=8)
+
+
 class QuestionDraftsRequest(_Model):
     topic: str = Field(min_length=2, max_length=80)
     type: Literal["single_choice", "short_text", "long_text", "code"]
@@ -236,6 +251,19 @@ class QuestionDraftsRequest(_Model):
     code_language: str | None = Field(default=None, max_length=30)
     avoid: list[str] = Field(default_factory=list, max_length=60)  # questions already in the bank
     count: int = Field(default=3, ge=1, le=5)
+    # Leave out answers that fail a check, compare the rest with documentation, and write replacements once.
+    verify: bool = False
+
+
+class SourceCheck(_Model):
+    """What official documentation says about an answer. `quote` is in the page: code looked for it."""
+
+    # no_documentation: no page is listed for the topic, or it is a code task. not_checked: the check itself failed.
+    result: Literal["supported", "contradicted", "not_found", "no_documentation", "not_checked"]
+    source: str | None = None
+    title: str | None = None
+    url: str | None = None
+    quote: str | None = None
 
 
 class DraftedQuestion(_Model):
@@ -250,6 +278,7 @@ class DraftedQuestion(_Model):
     reason: str | None = None  # why the model says the right option is right, for the person checking it
     # Choice only: whether the model picked the same option when it answered without the key. Not proof.
     checked: Literal["agreed", "disagreed", "not_checked"] | None = None
+    source: SourceCheck | None = None  # only when the request asked to verify
 
 
 class QuestionDraftsResponse(_Model):

@@ -22,6 +22,8 @@ def client(monkeypatch):
     monkeypatch.setenv("AI_INTERNAL_TOKEN", TOKEN)
     # Whatever .env says, tests never call a real model; test_llm.py installs a fake one.
     monkeypatch.setenv("AI_LLM_PROVIDER", "none")
+    monkeypatch.setenv("AI_GEMINI_API_KEY", "")
+    monkeypatch.setenv("AI_SOURCE_CHECK", "false")  # it would read documentation pages
     get_settings.cache_clear()
     yield TestClient(app)
     get_settings.cache_clear()
