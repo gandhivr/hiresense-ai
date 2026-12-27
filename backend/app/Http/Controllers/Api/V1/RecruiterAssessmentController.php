@@ -48,6 +48,7 @@ class RecruiterAssessmentController extends Controller
                 'pool' => $r->questions_count,
                 'pass_mark' => $r->pass_mark,
                 'monitored' => $r->monitored,
+                'camera' => $r->camera,
             ]),
             'attempts' => AttemptReviewResource::collection($attempts),
         ]]);
@@ -61,6 +62,7 @@ class RecruiterAssessmentController extends Controller
             'days' => ['nullable', 'integer', 'min:1', 'max:14'],
             'extra_minutes' => ['nullable', 'integer', 'min:0', 'max:240'],
             'monitored' => ['sometimes', 'boolean'],
+            'camera' => ['sometimes', 'boolean'],
             'retest_reason' => ['nullable', 'string', 'max:200'], // needed once they have submitted this round
         ]);
         $round = AssessmentRound::whereKey($validated['round_id'])->where('job_posting_id', $application->job_posting_id)->first();
@@ -74,9 +76,10 @@ class RecruiterAssessmentController extends Controller
             (int) ($validated['days'] ?? 3),
             (int) ($validated['extra_minutes'] ?? 0),
             $request->user(),
-            // An adjustment for one candidate: monitoring can be left out, never added to a round without it.
+            // Adjustments for one candidate: monitoring, or only the camera, can be left out, never added to a round without it.
             $round->monitored && (bool) ($validated['monitored'] ?? true),
             $validated['retest_reason'] ?? null,
+            $round->camera && (bool) ($validated['camera'] ?? true),
         );
 
         return (new AttemptReviewResource($attempt->load('inviter:id,name')))->response()->setStatusCode(201);

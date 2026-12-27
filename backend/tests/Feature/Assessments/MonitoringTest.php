@@ -7,6 +7,7 @@ use App\Models\Application;
 use App\Models\AssessmentAttempt;
 use App\Models\AssessmentEvent;
 use App\Models\User;
+use App\Notifications\AssessmentInvitationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -115,6 +116,75 @@ class MonitoringTest extends TestCase
         $this->application->jobPosting->rounds()->update(['monitored' => false]);
         $id = $this->invite($this->recruiter, $this->application, $this->roundId, ['monitored' => true]);
         $this->assertFalse(AssessmentAttempt::findOrFail($id)->monitored);
+    }
+
+    public function test_camera_facts_are_kept_only_when_the_candidate_was_told_about_the_camera(): void
+    {
+        $facts = fn (int $id) => $this->postJson("/api/v1/assessments/{$id}/events", ['window' => 'one', 'events' => [
+            ['type' => 'camera_on', 'ago_ms' => 3000],
+            ['type' => 'phone_seen', 'ago_ms' => 2000, 'position' => 0],
+            ['type' => 'camera_off', 'ago_ms' => 1000, 'seconds' => 9],
+            ['type' => 'print_blocked', 'ago_ms' => 0],
+        ]])->assertNoContent();
+
+        // This round is monitored without the camera.
+        $id = $this->startAttempt();
+        $this->getJson("/api/v1/assessments/{$id}")->assertJsonPath('data.camera', false);
+        $this->postJson("/api/v1/assessments/{$id}/open", ['window' => 'one'])->assertNoContent();
+        $facts($id);
+        $this->assertSame(['print_blocked'], AssessmentEvent::pluck('type')->map->value->all());
+
+        AssessmentAttempt::query()->delete();
+        $this->application->jobPosting->rounds()->update(['camera' => true]);
+        $id = $this->startAttempt();
+        $this->getJson("/api/v1/assessments/{$id}")->assertJsonPath('data.camera', true);
+        $this->postJson("/api/v1/assessments/{$id}/open", ['window' => 'one'])->assertNoContent();
+        $facts($id);
+
+        $this->actingAs($this->recruiter)->fromSpa()->getJson("/api/v1/recruiter/assessments/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.camera', true)
+            ->assertJsonPath('data.monitoring.events.1.label', 'A phone seemed to be in view')
+            ->assertJsonPath('data.monitoring.events.2.seconds', 9)
+            ->assertJsonCount(4, 'data.monitoring.events');
+    }
+
+    public function test_the_camera_is_part_of_monitoring_and_can_be_left_out_for_one_candidate(): void
+    {
+        $attempt = function (array $invite): AssessmentAttempt {
+            AssessmentAttempt::query()->delete();
+
+            return AssessmentAttempt::findOrFail($this->invite($this->recruiter, $this->application, $this->roundId, $invite));
+        };
+
+        $this->assertFalse($attempt(['camera' => true])->camera, 'An invitation can’t add the camera to a round without it.');
+
+        $this->application->jobPosting->rounds()->update(['camera' => true]);
+        $this->assertTrue($attempt([])->camera);
+        $without = $attempt(['camera' => false]);
+        $this->assertTrue($without->monitored);
+        $this->assertFalse($without->camera);
+        $this->assertFalse($attempt(['monitored' => false])->camera);
+
+        // A round can't ask for the camera without monitoring.
+        $job = $this->application->jobPosting;
+        $unmonitored = $this->addRound($this->recruiter, $job, [], ['type' => 'interview', 'monitored' => false, 'camera' => true]);
+        $this->assertFalse($job->rounds()->findOrFail($unmonitored)->camera);
+    }
+
+    public function test_the_invitation_email_says_when_a_camera_is_needed(): void
+    {
+        $mail = function (bool $camera): string {
+            $attempt = AssessmentAttempt::findOrFail($this->invite($this->recruiter, $this->application, $this->roundId, ['camera' => $camera]));
+            $text = implode(' ', (new AssessmentInvitationNotification($attempt, 1))->toMail($this->application->candidate)->outroLines);
+            $attempt->delete();
+
+            return $text;
+        };
+
+        $this->application->jobPosting->rounds()->update(['camera' => true]);
+        $this->assertStringContainsString('You need a computer with a camera', $mail(true));
+        $this->assertStringNotContainsString('camera', $mail(false));
     }
 
     public function test_reports_are_checked_and_capped_and_only_from_the_candidate(): void

@@ -27,6 +27,14 @@ export type MonitoringType =
   | 'screenshot_key'
   | 'second_screen'
   | 'other_window'
+  | 'print_blocked'
+  | 'camera_on'
+  | 'camera_off'
+  | 'camera_unchecked'
+  | 'phone_seen'
+  | 'phone_disputed'
+  | 'second_person'
+  | 'nobody_seen'
 
 /** Something the candidate's test page noticed. A fact for a person to weigh, never a verdict. */
 export interface MonitoringFact {
@@ -118,6 +126,8 @@ export interface Round {
   /** A guide for people reading results, in percent. Nothing acts on it. */
   pass_mark: number | null
   monitored: boolean
+  /** Part of monitoring: the test can be taken only with the camera on. */
+  camera: boolean
   question_ids: number[] | null
   pool: { questions: number; marks: number; draw: number } | null
   attempts_count?: number
@@ -132,6 +142,7 @@ export interface RoundInput {
   shuffle: boolean
   pass_mark: number | null
   monitored: boolean
+  camera: boolean
   question_ids: number[]
 }
 
@@ -145,6 +156,8 @@ export interface Attempt {
   round: { type: RoundType; type_label: string; title: string; instructions: string | null; minutes: number }
   job: { id: number; title: string; organization: string | null } | null
   monitored: boolean
+  /** The camera has to be on. Its picture never leaves the browser. */
+  camera: boolean
   /** An interview round: the page holds one question, and there is no way back to an earlier one. */
   one_at_a_time: boolean
   question_count: number | null
@@ -200,6 +213,7 @@ export interface AttemptReview {
   submitted_at: string | null
   submitted_by: 'candidate' | 'time_up' | null
   monitored: boolean
+  camera: boolean
   /** Only on the attempt's own page, when it is monitored. */
   monitoring?: { connected: boolean; events: MonitoringFact[] }
   question_count: number | null
@@ -242,6 +256,7 @@ export interface ApplicantAssessments {
     pool: number
     pass_mark: number | null
     monitored: boolean
+    camera: boolean
   }[]
   attempts: AttemptReview[]
 }
@@ -398,7 +413,7 @@ export function useApplicantAssessments(applicationId: number) {
 export function useInvite(applicationId: number) {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: (input: { round_id: number; days: number; extra_minutes: number; monitored: boolean; retest_reason?: string }) =>
+    mutationFn: (input: { round_id: number; days: number; extra_minutes: number; monitored: boolean; camera: boolean; retest_reason?: string }) =>
       post<{ data: AttemptReview }>(`/recruiter/applications/${applicationId}/assessments`, input).then((r) => r.data),
     onSuccess: invalidate,
   })

@@ -30,6 +30,7 @@ class AssessmentRoundResource extends JsonResource
             'shuffle' => $this->shuffle,
             'pass_mark' => $this->pass_mark,
             'monitored' => (bool) $this->monitored,
+            'camera' => (bool) $this->camera,
             'question_ids' => $pool?->pluck('id')->values(),
             // How many questions the pool has, their marks together, and how many each candidate gets.
             'pool' => $pool ? [

@@ -37,6 +37,7 @@ class AssessmentAttempt extends Model
             'duration_minutes' => 'integer',
             'extra_minutes' => 'integer',
             'monitored' => 'boolean',
+            'camera' => 'boolean',
             'paper' => 'array',
             'prepared' => 'array',
             'current_position' => 'integer',

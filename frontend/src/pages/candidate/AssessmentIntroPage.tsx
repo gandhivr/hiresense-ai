@@ -1,7 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Icon } from '../../components/icons'
 import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui'
+import CameraPicture from '../../features/assessments/camera/CameraPicture'
+import { CAMERA_HELP, releaseCamera } from '../../features/assessments/camera/camera'
+import { stopDetector } from '../../features/assessments/camera/detector'
+import { useCameraStream, useFinder } from '../../features/assessments/camera/useCamera'
 import { AttemptStatusChip } from '../../features/assessments/components'
 import { useMyAssessment, useStartAssessment, type Attempt } from '../../features/assessments/hooks'
 import { ApiError } from '../../lib/api'
@@ -113,15 +117,24 @@ export default function AssessmentIntroPage() {
             {a.monitored && (
               <>
                 <Rule icon="eyeOff">
-                  This test is monitored. It asks for full screen, and copying, pasting and right-click are off. Your name appears faintly
-                  across the page.
+                  This test is monitored. It asks for full screen, and opening another tab, window or program isn’t allowed: the questions
+                  are covered until you come back. Copying, pasting, printing and right-click are off, in your own answers too. Your name
+                  appears faintly across the page.
                 </Rule>
                 <Rule icon="info">
-                  The page records when you leave it or full screen and for how long, blocked copying or pasting, the Print Screen key,
-                  text that appears all at once, a second screen, and opening the test in another window. The hiring team sees this next to
-                  your answers and decides what it means. Your camera, microphone and other tabs are never used or seen, and what you tried
-                  to paste isn’t kept.
+                  The page records when you leave it or full screen and for how long, blocked copying, pasting or printing, the Print Screen
+                  key, text that appears all at once, a second screen, and opening the test in another window. The hiring team sees this next
+                  to your answers and decides what it means. Your {a.camera ? 'microphone' : 'camera, microphone'} and other tabs are never
+                  used or seen, and what you tried to paste isn’t kept.
                 </Rule>
+                {a.camera && (
+                  <Rule icon="shield">
+                    <strong>Your camera has to be on the whole time.</strong> A program in your own browser looks at the picture for a phone, a
+                    second person, or nobody being there. If it sees a phone, the questions are covered until it’s gone. The picture is never
+                    sent, saved or shown to anyone, and nobody’s face is recognised. The hiring team only gets notes such as “a phone seemed to
+                    be in view”, and is told that these can be wrong.
+                  </Rule>
+                )}
               </>
             )}
             <Rule icon="shield">
@@ -130,7 +143,7 @@ export default function AssessmentIntroPage() {
             </Rule>
           </ul>
           <p className="mt-5 text-xs text-slate-500">
-            Need adjustments, such as extra time{a.monitored ? ' or a test without monitoring' : ''}? Ask the hiring team before you start; they can give it with the invitation.
+            Need adjustments, such as extra time{a.camera ? ', or a test without the camera or monitoring' : a.monitored ? ' or a test without monitoring' : ''}? Ask the hiring team before you start; they can give it with the invitation.
           </p>
         </section>
       </div>
@@ -156,9 +169,60 @@ function Rule({ icon, children }: { icon: 'history' | 'check' | 'file' | 'lock' 
   )
 }
 
+/** Turns the camera on and shows the picture, before the timer starts. */
+function CameraCheck({ camera, finder }: { camera: ReturnType<typeof useCameraStream>; finder: ReturnType<typeof useFinder> }) {
+  if (camera.state !== 'on') {
+    return (
+      <div className="max-w-md rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
+        <p className="text-sm font-semibold">First, check your camera</p>
+        <p className="mt-1 text-sm text-white/70">This test is taken with the camera on. Your browser will ask you to allow it.</p>
+        {camera.problem && (
+          <p role="alert" className="mt-3 text-sm text-amber-200">
+            {CAMERA_HELP[camera.problem]}
+          </p>
+        )}
+        <button className={`${btn.secondary} mt-4`} disabled={camera.state === 'starting'} onClick={camera.turnOn}>
+          {camera.state === 'starting' ? 'Starting the camera…' : camera.problem ? 'Try again' : 'Turn on my camera'}
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex max-w-md flex-wrap items-center gap-4 rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
+      <div className="w-36 shrink-0">
+        <CameraPicture stream={camera.stream} />
+      </div>
+      <div className="min-w-40 flex-1 text-sm">
+        <p className="flex items-center gap-2 font-semibold">
+          <Icon name="check" className="size-4 text-match-300" /> Your camera is on
+        </p>
+        <p className="mt-1 text-white/70">Sit where your face is in the picture, with light in front of you. Put your phone out of view.</p>
+        <p className="mt-2 text-xs text-white/50" role="status">
+          {finder === 'loading' && 'Getting the picture check ready. The first time, it downloads about 25 MB…'}
+          {finder === 'ready' && 'The picture check is ready.'}
+          {finder === 'failed' && 'The picture check hasn’t loaded. You can still start: the hiring team sees a note that the picture wasn’t checked.'}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 function Action({ attempt: a }: { attempt: Attempt }) {
   const start = useStartAssessment(a.id)
   const navigate = useNavigate()
+  const needsCamera = a.camera && a.status === 'invited'
+  const camera = useCameraStream(needsCamera, false)
+  const finder = useFinder(needsCamera && camera.state === 'on')
+  const cameraReady = !needsCamera || (camera.state === 'on' && finder !== 'loading')
+  // The test page takes the camera over; leaving any other way turns it off.
+  const started = useRef(false)
+  useEffect(() => {
+    if (!needsCamera) return
+    return () => {
+      releaseCamera(started.current ? 15_000 : 0)
+      if (!started.current) stopDetector()
+    }
+  }, [needsCamera])
   const error = start.error instanceof ApiError ? (Object.values(start.error.fieldErrors)[0]?.[0] ?? start.error.message) : null
 
   if (a.status === 'in_progress') {
@@ -191,13 +255,18 @@ function Action({ attempt: a }: { attempt: Attempt }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-white/70">Start by {formatDateTime(a.available_until)}.</p>
+      {needsCamera && <CameraCheck camera={camera} finder={finder} />}
       <button
         className={btn.glow}
-        disabled={start.isPending}
-        onClick={() =>
-          window.confirm(`Start now? You’ll have ${a.round.minutes} minutes, and the timer can’t be paused.`) &&
-          start.mutate(undefined, { onSuccess: () => navigate(`/candidate/assessments/${a.id}/take`) })
-        }
+        disabled={start.isPending || !cameraReady}
+        onClick={() => {
+          if (!window.confirm(`Start now? You’ll have ${a.round.minutes} minutes, and the timer can’t be paused.`)) return
+          started.current = true
+          start.mutate(undefined, {
+            onSuccess: () => navigate(`/candidate/assessments/${a.id}/take`),
+            onError: () => (started.current = false),
+          })
+        }}
       >
         {start.isPending ? 'Starting…' : `Start: ${a.round.minutes} minutes`}
       </button>

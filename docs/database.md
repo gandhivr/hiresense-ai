@@ -474,6 +474,7 @@ Unique together: `(job_posting_id, user_id)`.
 | `shuffle` | tinyint(1) |  | default 1 |
 | `pass_mark` | tinyint(3) unsigned | yes | default NULL |
 | `monitored` | tinyint(1) |  | default 0 |
+| `camera` | tinyint(1) |  | default 0 |
 | `created_at` | timestamp | yes | default NULL |
 | `updated_at` | timestamp | yes | default NULL |
 
@@ -522,6 +523,7 @@ Unique together: `(job_posting_id, user_id)`.
 | `duration_minutes` | smallint(5) unsigned |  |  |
 | `extra_minutes` | smallint(5) unsigned |  | default 0 |
 | `monitored` | tinyint(1) |  | default 0 |
+| `camera` | tinyint(1) |  | default 0 |
 | `active_window` | varchar(64) | yes | default NULL |
 | `available_until` | timestamp | yes | default NULL |
 | `prepared` | longtext | yes | default NULL |

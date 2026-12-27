@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class AssessmentRound extends Model
 {
     /** job_posting_id and position are set in code. */
-    protected $fillable = ['type', 'title', 'instructions', 'duration_minutes', 'question_count', 'shuffle', 'pass_mark', 'monitored'];
+    protected $fillable = ['type', 'title', 'instructions', 'duration_minutes', 'question_count', 'shuffle', 'pass_mark', 'monitored', 'camera'];
 
     protected function casts(): array
     {
@@ -26,6 +26,7 @@ class AssessmentRound extends Model
             'shuffle' => 'boolean',
             'pass_mark' => 'integer',
             'monitored' => 'boolean',
+            'camera' => 'boolean',
             'position' => 'integer',
         ];
     }

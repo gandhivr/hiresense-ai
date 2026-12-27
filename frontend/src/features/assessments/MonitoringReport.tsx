@@ -6,7 +6,7 @@ import { countFacts } from './monitoring'
 const detail = (e: MonitoringFact) =>
   [
     e.position !== null && `on question ${e.position + 1}`,
-    e.seconds !== null && `away for ${formatDuration(e.seconds)}`,
+    e.seconds !== null && `${e.type === 'left_page' ? 'away ' : ''}for ${formatDuration(e.seconds)}`,
     e.characters !== null && `${e.characters.toLocaleString()} characters`,
   ]
     .filter(Boolean)
@@ -16,6 +16,9 @@ const detail = (e: MonitoringFact) =>
 export default function MonitoringReport({ attempt: a, monitoring: m }: { attempt: AttemptReview; monitoring: NonNullable<AttemptReview['monitoring']> }) {
   const started = a.started_at ? new Date(a.started_at).getTime() : 0
   const into = (iso: string | null) => (iso ? formatDuration((new Date(iso).getTime() - started) / 1000) : '')
+  // Turning the camera on is what they were asked to do: it belongs in the timeline, not the totals.
+  const noticed = m.events.filter((e) => e.type !== 'camera_on')
+  const cameraNeverOn = m.connected && a.camera && a.status === 'submitted' && noticed.length === m.events.length
 
   return (
     <section className={`p-5 sm:p-6 ${card}`} aria-labelledby="monitoring-heading">
@@ -24,7 +27,10 @@ export default function MonitoringReport({ attempt: a, monitoring: m }: { attemp
       </h2>
       <p className="mt-2 max-w-3xl text-sm text-slate-600">
         What the candidate’s test page noticed. These are facts, not proof: a notification or a dropped connection can cause them, and a
-        phone or a second computer can’t be seen. Ask the candidate before drawing a conclusion. Nothing here changes the marks.
+        phone or a second computer out of the camera’s view can’t be seen. Ask the candidate before drawing a conclusion. Nothing here
+        changes the marks.
+        {a.camera &&
+          ' The camera picture was checked by a program in the candidate’s browser, which can miss a phone or take something else for one. No picture was kept.'}
       </p>
 
       {!m.connected && (
@@ -32,13 +38,18 @@ export default function MonitoringReport({ attempt: a, monitoring: m }: { attemp
           The page never connected to monitoring, so nothing could be recorded.
         </p>
       )}
-      {m.connected && m.events.length === 0 && (
+      {cameraNeverOn && (
+        <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+          This test needed the camera, but the page never reported it on.
+        </p>
+      )}
+      {m.connected && noticed.length === 0 && !cameraNeverOn && (
         <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Nothing was noticed.</p>
       )}
       {m.events.length > 0 && (
         <>
           <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {countFacts(m.events).map((f) => (
+            {countFacts(noticed).map((f) => (
               <li key={f.type} className="flex items-baseline gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
                 <span className="font-display text-2xl leading-none text-ink-900">{f.count}×</span>
                 <span className="text-sm text-slate-700">

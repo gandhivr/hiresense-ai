@@ -1,4 +1,19 @@
+import { writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
+
+/**
+ * A small raw video for the fake camera. Chromium's own moving test picture would do, but Edge on
+ * Windows ends it after a second or two, and the page then rightly says that the camera is off.
+ */
+function greyCamera(): string {
+  const [width, height] = [320, 240]
+  const file = join(tmpdir(), 'hiresense-e2e-camera.y4m')
+  const picture = Buffer.concat([Buffer.from('FRAME\n'), Buffer.alloc(width * height, 120), Buffer.alloc((width * height) / 2, 128)])
+  writeFileSync(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${width} H${height} F10:1 Ip A1:1 C420jpeg\n`), picture, picture]))
+  return file
+}
 
 /**
  * Browser journeys (e2e/). They drive the real app, so everything must be running first:
@@ -28,7 +43,18 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], channel: process.env.E2E_CHANNEL || undefined },
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: process.env.E2E_CHANNEL || undefined,
+        // A made-up camera showing a grey picture, allowed without asking. Never a real one.
+        launchOptions: {
+          args: [
+            '--use-fake-device-for-media-stream',
+            '--use-fake-ui-for-media-stream',
+            `--use-file-for-fake-video-capture=${greyCamera()}`,
+          ],
+        },
+      },
     },
   ],
 })

@@ -119,7 +119,7 @@ Migrations run when the new backend starts. The worker waits for running jobs to
 
 ## Email
 
-The queue worker sends two kinds of email, both about the account: a link to confirm the address after signing up, and a link to choose a new password (**Forgot your password?** on the sign-in page). Confirming is encouraged with a reminder, never required.
+The queue worker sends three kinds of email: a link to confirm the address after signing up, a link to choose a new password (**Forgot your password?** on the sign-in page), and an invitation when a hiring team invites an applicant to an assessment. Confirming is encouraged with a reminder, never required.
 
 Out of the box `MAIL_MAILER=log`: nothing is sent, and each email is written to the worker's `storage/logs/mail.log` instead. To read them, with their links:
 
@@ -147,19 +147,19 @@ Then run `docker compose up -d` again (with `COMPOSE_FILE` set as in step 2). Mo
 
 ## AI writing on a server
 
-Matching, scores and evidence never need a language model. Only the three writing features do: interview practice, resume wording and the recruiter's evidence summary.
+Matching, scores, evidence and assessments never need a language model. Only the AI writing features do: interview practice and resume wording for candidates; for hiring teams, the evidence summary, suggested marks, test summaries, and drafted questions for interviews and the question bank.
 
 | `AI_LLM_PROVIDER` | What it means |
 |---|---|
 | `none` (default) | The writing features are hidden. Nothing else changes |
-| `anthropic` | The Claude API. Set `AI_ANTHROPIC_API_KEY` from [console.anthropic.com](https://console.anthropic.com). Each request is billed to that account. Resume lines and job text are sent to Anthropic to write the text. The resume header with the name and contact lines is not, and emails, phone numbers and links are removed first. Say this in your privacy notice |
+| `anthropic` | The Claude API. Set `AI_ANTHROPIC_API_KEY` from [console.anthropic.com](https://console.anthropic.com). Each request is billed to that account. Resume lines, job text and, for suggested marks and test summaries, a candidate's test answers are sent to Anthropic. The resume header with the name and contact lines is not, and emails, phone numbers and links are removed first. Say this in your privacy notice |
 | `ollama` | A model on the server itself: `docker compose --profile ollama up -d`, then `docker compose exec ollama ollama pull llama3.2`. Nothing leaves the server, but it needs memory and is slow without a graphics card |
 
 After changing it, run `docker compose up -d` again.
 
 ## Know this before going public
 
-- **Set up email first.** Until `MAIL_MAILER=smtp` is set ([Email](#email)), nobody receives a password or confirmation link. If someone is locked out meanwhile, you can set a new password from the command line:
+- **Set up email first.** Until `MAIL_MAILER=smtp` is set ([Email](#email)), nobody receives a password link, a confirmation link or an assessment invitation. (Invitations also show on the candidate's **Assessments** page.) If someone is locked out meanwhile, you can set a new password from the command line:
   ```bash
   docker compose exec backend php artisan tinker --execute="App\Models\User::where('email', 'person@example.com')->firstOrFail()->forceFill(['password' => 'a-new-long-password'])->save();"
   ```

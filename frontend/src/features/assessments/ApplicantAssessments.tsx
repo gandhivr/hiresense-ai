@@ -185,6 +185,7 @@ function InviteForm({
   const [days, setDays] = useState(3)
   const [extra, setExtra] = useState('0')
   const [monitored, setMonitored] = useState(round.monitored)
+  const [camera, setCamera] = useState(round.camera)
   const [reason, setReason] = useState('')
   const invite = useInvite(applicationId)
 
@@ -194,7 +195,7 @@ function InviteForm({
       onSubmit={(e) => {
         e.preventDefault()
         invite.mutate(
-          { round_id: round.id, days, extra_minutes: Number(extra) || 0, monitored, ...(retest && { retest_reason: reason.trim() }) },
+          { round_id: round.id, days, extra_minutes: Number(extra) || 0, monitored, camera: monitored && camera, ...(retest && { retest_reason: reason.trim() }) },
           { onSuccess: onDone },
         )
       }}
@@ -255,9 +256,21 @@ function InviteForm({
           Monitor this candidate’s test
         </label>
       )}
+      {round.camera && (
+        <label className={`flex items-start gap-2 text-xs text-slate-600 ${monitored ? '' : 'opacity-50'}`}>
+          <input
+            type="checkbox"
+            className="mt-0.5 accent-brand-600"
+            checked={monitored && camera}
+            disabled={!monitored}
+            onChange={(e) => setCamera(e.target.checked)}
+          />
+          The camera must be on
+        </label>
+      )}
       <p className="text-[11px] text-slate-400">
-        Extra time{round.monitored ? ' and turning monitoring off are' : ' is'} for adjustments a candidate has asked for, such as using a
-        screen reader.
+        Extra time{round.camera ? ' and turning the camera or monitoring off are' : round.monitored ? ' and turning monitoring off are' : ' is'} for
+        adjustments a candidate has asked for, such as using a screen reader{round.camera ? ' or having no camera' : ''}.
       </p>
       <div className="flex gap-2">
         <button type="button" className={`${btn.secondary} flex-1 px-3 py-1.5`} onClick={onDone}>

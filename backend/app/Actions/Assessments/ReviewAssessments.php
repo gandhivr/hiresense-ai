@@ -36,7 +36,10 @@ final class ReviewAssessments
         User $actor,
         bool $monitored = false,
         ?string $retestReason = null,
+        bool $camera = false,
     ): AssessmentAttempt {
+        $camera = $camera && $monitored; // the camera is part of monitoring
+
         if ($round->job_posting_id !== $application->job_posting_id) {
             throw ValidationException::withMessages(['round_id' => 'That round belongs to another job.']);
         }
@@ -58,7 +61,7 @@ final class ReviewAssessments
         }
 
         // The application is locked, so two people inviting at once can't both add a try.
-        $attempt = DB::transaction(function () use ($application, $round, $days, $extraMinutes, $actor, $monitored, $retestReason, $interview, $prepared) {
+        $attempt = DB::transaction(function () use ($application, $round, $days, $extraMinutes, $actor, $monitored, $camera, $retestReason, $interview, $prepared) {
             Application::whereKey($application->id)->lockForUpdate()->firstOrFail();
             $latest = $application->attempts()->where('assessment_round_id', $round->id)->reorder('try_number', 'desc')->first();
 
@@ -89,6 +92,7 @@ final class ReviewAssessments
                 'duration_minutes' => $round->duration_minutes,
                 'extra_minutes' => $extraMinutes,
                 'monitored' => $monitored,
+                'camera' => $camera,
                 'available_until' => now()->addDays($days),
                 // Copied, so changing the prepared list later doesn't change a sent invitation.
                 'prepared' => $prepared === [] ? null : $prepared,
@@ -105,6 +109,7 @@ final class ReviewAssessments
             'days' => $days,
             'extra_minutes' => $extraMinutes,
             'monitored' => $monitored,
+            'camera' => $camera,
             'prepared' => count($prepared),
             'try' => $attempt->try_number,
         ], $actor);

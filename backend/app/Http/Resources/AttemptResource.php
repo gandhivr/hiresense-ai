@@ -47,6 +47,8 @@ class AttemptResource extends JsonResource
             ] : null,
             // Whether the page watches for leaving, pasting and so on; the rules say so before Start.
             'monitored' => (bool) $this->monitored,
+            // Whether it can be taken only with the camera on. The picture never leaves the browser.
+            'camera' => (bool) $this->camera,
             // One question at a time, in order, with no way back.
             'one_at_a_time' => $this->isOneAtATime(),
             'question_count' => $this->paper !== null ? count($this->questions()) : $this->expectedQuestions(),

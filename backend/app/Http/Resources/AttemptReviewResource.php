@@ -52,6 +52,7 @@ class AttemptReviewResource extends JsonResource
             'submitted_at' => $this->submitted_at?->toIso8601String(),
             'submitted_by' => $this->submitted_by,
             'monitored' => (bool) $this->monitored,
+            'camera' => (bool) $this->camera,
             'question_count' => $this->paper !== null ? count($this->questions()) : null,
             'marks' => $submitted ? [
                 'awarded' => $this->marks_awarded ?? 0.0,

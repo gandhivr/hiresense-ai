@@ -239,6 +239,7 @@ final class ExportAccountData
                 ];
             }, $questions, array_keys($questions)),
             'monitored' => $attempt->monitored,
+            'camera' => $attempt->camera,
             'recorded_by_the_test_page' => $attempt->events->map(fn (AssessmentEvent $e) => [
                 'what' => $e->type->label(),
                 'when' => self::date($e->occurred_at),

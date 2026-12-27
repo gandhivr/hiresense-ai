@@ -12,12 +12,6 @@ export function suddenText(before: string, after: string): number | null {
   return added >= SUDDEN_CHARACTERS ? added : null
 }
 
-/** Pasting is blocked, except moving text within their own answers. */
-export const isOwnText = (pasted: string, lastCopied: string | null) => {
-  const clean = (s: string) => s.replace(/\r\n/g, '\n')
-  return lastCopied !== null && clean(pasted) === clean(lastCopied)
-}
-
 export interface FactCount {
   type: MonitoringType
   label: string

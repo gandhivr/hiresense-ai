@@ -152,7 +152,7 @@ function Summary({ attempt: a }: { attempt: AttemptReview }) {
             value={a.submitted_at ? `${formatDateTime(a.submitted_at)}${a.submitted_by === 'time_up' ? ' · time ran out' : ''}` : '—'}
           />
           {took && <Fact label="Time taken" value={took} />}
-          <Fact label="Monitoring" value={a.monitored ? 'On' : 'Off'} />
+          <Fact label="Monitoring" value={a.monitored ? (a.camera ? 'On, with the camera' : 'On') : 'Off'} />
           <Fact label="Invited by" value={a.invited_by ?? 'A former team member'} />
         </dl>
       </div>

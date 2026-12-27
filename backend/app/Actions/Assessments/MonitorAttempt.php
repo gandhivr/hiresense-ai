@@ -45,6 +45,12 @@ final class MonitorAttempt
             self::checkWindow($current, $window);
 
             $room = self::MAX_EVENTS - $current->events()->count();
+            // Camera facts count only when the candidate was told the camera is used.
+            $events = array_values(array_filter(
+                $events,
+                fn (array $e) => $current->camera || ! MonitoringEvent::from($e['type'])->needsCamera(),
+            ));
+
             foreach (array_slice($events, 0, max(0, $room)) as $event) {
                 // Timed by the server: the page says only how long ago it was.
                 $at = now()->subMilliseconds($event['ago_ms']);

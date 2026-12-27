@@ -16,6 +16,10 @@ export default defineConfig({
     // Pages are split per area in App.tsx; the main file is about 400 kB.
     chunkSizeWarningLimit: 600,
   },
+  // Used only in the camera check's worker. Left as it is, or the dev server would find it late and
+  // reload the page in the middle of a test.
+  optimizeDeps: { exclude: ['onnxruntime-web'] },
+  worker: { format: 'es' },
   server: {
     port: 5173,
     proxy: {

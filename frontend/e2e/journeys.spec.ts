@@ -246,8 +246,14 @@ test.describe.serial('HireSense journeys', () => {
     await expect(page).toHaveURL(/\/candidate\/assessments\/\d+$/)
     state.attemptId = Number(new URL(page.url()).pathname.split('/').pop())
     if (MAIL_COMMAND) expect(await mailedLink(candidate.email, `/candidate/assessments/${state.attemptId}`)).toBeTruthy()
+    // The camera comes first: the timer can't start until it is on and its picture can be checked.
+    const start = page.getByRole('button', { name: 'Start: 10 minutes' })
+    await expect(start).toBeDisabled()
+    await page.getByRole('button', { name: 'Turn on my camera' }).click()
+    await expect(page.getByText('Your camera is on')).toBeVisible()
+    await expect(page.getByText('The picture check is ready.')).toBeVisible({ timeout: 60_000 })
     page.once('dialog', (d) => void d.accept())
-    await page.getByRole('button', { name: 'Start: 10 minutes' }).click()
+    await start.click()
     await expect(page).toHaveURL(new RegExp(`/candidate/assessments/${state.attemptId}/take$`))
 
     // The round is monitored: the questions wait behind the full-screen step.
@@ -257,11 +263,26 @@ test.describe.serial('HireSense journeys', () => {
     await expect(page.getByRole('timer')).toBeVisible()
     await expect(page.getByTestId('watermark')).toContainText(candidate.email)
 
-    // Look away for a moment, then press Print Screen.
+    // Another program for a moment: the questions are covered until they say they're back.
     await page.evaluate(() => window.dispatchEvent(new Event('blur')))
     await page.waitForTimeout(1500)
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByRole('heading', { name: 'You left the test' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back to my test' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.keyboard.press('PrintScreen')
+    await page.keyboard.press('Control+p')
+    await expect(page.getByText('Printing is off during this test.', { exact: false })).toBeVisible()
+
+    // The camera goes off: covered until it is on again.
+    await page.evaluate(() => {
+      const [track] = (document.querySelector('video')!.srcObject as MediaStream).getVideoTracks()
+      track.stop()
+      track.dispatchEvent(new Event('ended'))
+    })
+    await expect(page.getByRole('heading', { name: 'Turn on your camera to continue' })).toBeVisible()
+    await page.getByRole('button', { name: 'Turn on the camera' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
 
     // One right answer, one wrong one, and a written answer for the team to mark.
     for (let i = 0; i < 3; i++) {
@@ -278,6 +299,10 @@ test.describe.serial('HireSense journeys', () => {
         })
         await expect(box).toHaveValue('')
         await box.pressSequentially('A process has its own memory; threads share it.')
+        // Their own words can't be copied either.
+        await box.press('Control+a')
+        await box.press('Control+c')
+        await expect(page.getByText('Copying is off during this test.', { exact: false })).toBeVisible()
       }
       await expect(page.getByText('Saved', { exact: true })).toBeVisible()
       await page.getByRole('button', { name: i < 2 ? 'Next' : 'Review and submit' }).click()
@@ -299,7 +324,14 @@ test.describe.serial('HireSense journeys', () => {
     await expect(team.getByText('Marked automatically', { exact: true })).toHaveCount(2)
     // What the page noticed is there as facts, without what was pasted.
     const report = team.getByRole('region', { name: 'During the test' })
-    for (const fact of ['Left the test page', 'Tried to paste text (blocked)', 'Pressed the Print Screen key']) {
+    for (const fact of [
+      'Left the test page',
+      'Tried to paste text (blocked)',
+      'Tried to copy from the test (blocked)',
+      'Tried to print the test (blocked)',
+      'Pressed the Print Screen key',
+      'Camera was off (questions covered)',
+    ]) {
       await expect(report.getByRole('listitem').filter({ hasText: fact }).first()).toContainText('1×')
     }
     await expect(report).not.toContainText('Text appeared all at once')

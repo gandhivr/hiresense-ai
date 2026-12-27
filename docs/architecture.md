@@ -126,6 +126,7 @@ The overview the hiring team reads is computed from the analysis, not written by
 | **Not found instead of forbidden** for other people's records | The API never confirms that someone else's resume or application exists |
 | **Activity log keeps ids, never content** | Admins can see who did what without the log becoming a copy of resumes and notes |
 | **`pdfplumber` (MIT), not PyMuPDF (AGPL)** | No licence surprises |
+| **The camera check runs in the candidate's browser** (YOLOX-Tiny, Apache-2.0, on ONNX Runtime Web, MIT, in a Web Worker) | Pictures of people never reach the server, so there are none to protect, leak or misuse. The cost: a 24 MB download before the test, and a candidate who changes the page's code can fool it, like every other check in a browser |
 
 The full list, phase by phase, is in [PLAN.md](../PLAN.md#progress).
 
@@ -135,7 +136,7 @@ The full list, phase by phase, is in [PLAN.md](../PLAN.md#progress).
 - **Limits:** a baseline rate limit on every route plus tighter ones for sign-in, uploads, estimates and AI writing. Tests fail if a route has neither, or if a signed-in route skips the suspension check.
 - **Files:** PDFs only (extension, detected type and `%PDF` signature), 5 MB, at most 5 per candidate, served only through an authorised route with `nosniff` and `no-store`.
 - **Service to service:** the AI service listens on an internal address only and needs a shared token on every call; every call carries a correlation id that shows up in both services' logs.
-- **Browser:** a strict Content-Security-Policy from nginx (only the site's own scripts, styles, fonts and API), `frame-ancestors 'none'`, CORS limited to the frontend.
+- **Browser:** a strict Content-Security-Policy from nginx (only the site's own scripts, styles, fonts and API, plus `'wasm-unsafe-eval'` for the camera check's own WebAssembly), `frame-ancestors 'none'`, CORS limited to the frontend.
 - **Secrets** live only in `.env` files that git and the Docker build both ignore.
 
 ## Running it

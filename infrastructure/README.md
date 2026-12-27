@@ -47,7 +47,7 @@ Matching works without a language model, and with `AI_LLM_PROVIDER=none` the AI 
 
 ## Email
 
-HireSense sends two kinds of email: "Forgot your password?" links and email-confirmation links. By default (`MAIL_MAILER=log`) nothing is sent: the worker writes each email to its `storage/logs/mail.log`. To open the links from the latest emails:
+HireSense sends three kinds of email: "Forgot your password?" links, email-confirmation links and assessment invitations. By default (`MAIL_MAILER=log`) nothing is sent: the worker writes each email to its `storage/logs/mail.log`. To open the links from the latest emails:
 
 ```powershell
 docker compose exec worker php artisan hiresense:mail-links   # add --to=someone@example.test for one address
@@ -72,7 +72,7 @@ npm run preview:prod     # stop `npm run dev` first: both use port 5173
 npm run e2e              # in a second terminal; set $env:E2E_CHANNEL = "msedge" to use Edge
 ```
 
-`preview:prod` builds the app and serves it with the exact headers from that file. The browser tests fail on any policy violation. CI does the same on every push.
+`preview:prod` builds the app and serves it with the exact headers from that file. The browser tests fail on any policy violation. CI does the same on every push. The policy allows WebAssembly from this site (`'wasm-unsafe-eval'`) and the camera (`camera=(self)`) for the camera check in monitored tests; the assessment journey fails if either is missing.
 
 ## On a public server
 

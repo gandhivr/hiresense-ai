@@ -32,7 +32,7 @@ class AssessmentInvitationNotification extends Notification implements ShouldQue
         $minutes = $attempt->minutesAllowed();
         $questions = $this->questionCount === 1 ? '1 question' : "{$this->questionCount} questions";
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject("Assessment for {$where}: {$attempt->round_title}")
             ->greeting('Hello '.ResetPasswordNotification::firstName($notifiable).',')
             ->line($attempt->try_number > 1
@@ -42,5 +42,9 @@ class AssessmentInvitationNotification extends Notification implements ShouldQue
                 .$attempt->available_until?->format('j F Y, H:i T').'.')
             ->action('Open the assessment', rtrim((string) config('hiresense.frontend_url'), '/')."/candidate/assessments/{$attempt->id}")
             ->line('Choose a quiet moment: once you start, the timer keeps running even if you close the page.');
+
+        return $attempt->camera
+            ? $mail->line('You need a computer with a camera, and it stays on during the test. The picture is checked in your own browser and is never sent or saved. No camera, or need another arrangement? Ask the hiring team before you start.')
+            : $mail;
     }
 }

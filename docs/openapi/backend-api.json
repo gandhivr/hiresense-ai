@@ -2700,7 +2700,15 @@
                                                         "copy_blocked",
                                                         "sudden_text",
                                                         "screenshot_key",
-                                                        "second_screen"
+                                                        "second_screen",
+                                                        "print_blocked",
+                                                        "camera_on",
+                                                        "camera_off",
+                                                        "camera_unchecked",
+                                                        "phone_seen",
+                                                        "phone_disputed",
+                                                        "second_person",
+                                                        "nobody_seen"
                                                     ]
                                                 },
                                                 "ago_ms": {
@@ -7443,6 +7451,9 @@
                                                             },
                                                             "monitored": {
                                                                 "type": "boolean"
+                                                            },
+                                                            "camera": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
@@ -7455,7 +7466,8 @@
                                                             "prepared",
                                                             "pool",
                                                             "pass_mark",
-                                                            "monitored"
+                                                            "monitored",
+                                                            "camera"
                                                         ]
                                                     }
                                                 },
@@ -7552,6 +7564,9 @@
                                         "maximum": 240
                                     },
                                     "monitored": {
+                                        "type": "boolean"
+                                    },
+                                    "camera": {
                                         "type": "boolean"
                                     },
                                     "retest_reason": {
@@ -10630,6 +10645,9 @@
                     "monitored": {
                         "type": "boolean"
                     },
+                    "camera": {
+                        "type": "boolean"
+                    },
                     "question_ids": {
                         "type": [
                             "array",
@@ -10677,6 +10695,7 @@
                     "shuffle",
                     "pass_mark",
                     "monitored",
+                    "camera",
                     "question_ids",
                     "pool"
                 ],
@@ -10767,6 +10786,10 @@
                         "type": "boolean",
                         "description": "Whether the page watches for leaving, pasting and so on; the rules say so before Start."
                     },
+                    "camera": {
+                        "type": "boolean",
+                        "description": "Whether it can be taken only with the camera on. The picture never leaves the browser."
+                    },
                     "one_at_a_time": {
                         "type": "boolean",
                         "description": "One question at a time, in order, with no way back."
@@ -10850,6 +10873,7 @@
                     "round",
                     "job",
                     "monitored",
+                    "camera",
                     "one_at_a_time",
                     "question_count",
                     "available_until",
@@ -10996,6 +11020,9 @@
                     "monitored": {
                         "type": "boolean"
                     },
+                    "camera": {
+                        "type": "boolean"
+                    },
                     "question_count": {
                         "type": [
                             "integer",
@@ -11089,7 +11116,15 @@
                                                 "sudden_text",
                                                 "screenshot_key",
                                                 "second_screen",
-                                                "other_window"
+                                                "other_window",
+                                                "print_blocked",
+                                                "camera_on",
+                                                "camera_off",
+                                                "camera_unchecked",
+                                                "phone_seen",
+                                                "phone_disputed",
+                                                "second_person",
+                                                "nobody_seen"
                                             ]
                                         },
                                         "label": {
@@ -11103,7 +11138,15 @@
                                                 "Text appeared all at once",
                                                 "Pressed the Print Screen key",
                                                 "More than one screen connected",
-                                                "Opened the test in another window or device"
+                                                "Opened the test in another window or device",
+                                                "Tried to print the test (blocked)",
+                                                "Camera turned on",
+                                                "Camera was off (questions covered)",
+                                                "Camera on, but the page couldn\u2019t check the picture",
+                                                "A phone seemed to be in view",
+                                                "Said it wasn\u2019t a phone and went on",
+                                                "More than one person seemed to be in view",
+                                                "Nobody seemed to be in view"
                                             ]
                                         },
                                         "position": {
@@ -11198,6 +11241,7 @@
                     "submitted_at",
                     "submitted_by",
                     "monitored",
+                    "camera",
                     "question_count",
                     "marks",
                     "candidate",
@@ -12275,8 +12319,12 @@
                     "monitored": {
                         "type": "boolean"
                     },
+                    "camera": {
+                        "type": "boolean"
+                    },
                     "question_ids": {
                         "type": "array",
+                        "description": "only with monitoring",
                         "items": {
                             "type": "integer"
                         },

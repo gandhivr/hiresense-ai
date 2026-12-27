@@ -3,6 +3,9 @@ import { Link, Navigate, useParams } from 'react-router'
 import { FullPageMessage } from '../../auth/guards'
 import { useMe } from '../../auth/useAuth'
 import { Icon } from '../../components/icons'
+import CameraPicture from '../../features/assessments/camera/CameraPicture'
+import { CAMERA_HELP } from '../../features/assessments/camera/camera'
+import { useCamera } from '../../features/assessments/camera/useCamera'
 import { LogoMark } from '../../components/Logo'
 import { formatCountdown, isAnswered, isChoice, QUESTION_TYPE_LABEL, timeTone } from '../../features/assessments/format'
 import {
@@ -70,6 +73,8 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
   const onClosed = useCallback((message: string) => setClosedMessage(message), [])
   const monitor = useMonitor(attempt.id, attempt.monitored, reviewing ? undefined : questions[current]?.position)
   const { flush: flushMonitor } = monitor
+  const camera = useCamera(attempt.monitored && attempt.camera, monitor.note, monitor.onPrompt)
+  const { flush: flushCamera } = camera
   const thisWindow = attempt.monitored ? windowId(attempt.id) : undefined
   const autosave = useAutosave(attempt.id, onClosed, thisWindow, monitor.movedElsewhere)
   const now = useServerNow(offset)
@@ -120,6 +125,7 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
       setSubmitError('Some answers haven’t saved yet. Check your connection, then try again.')
       return
     }
+    flushCamera()
     await flushMonitor()
     submit.mutate(undefined, {
       onError: (e) => {
@@ -127,7 +133,7 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
         setSubmitError(e instanceof ApiError ? (Object.values(e.fieldErrors)[0]?.[0] ?? e.message) : 'Could not submit. Try again.')
       },
     })
-  }, [autosave, submit, offset, deadline, flushMonitor])
+  }, [autosave, submit, offset, deadline, flushMonitor, flushCamera])
 
   // Time's up: save what's waiting and submit, once.
   useEffect(() => {
@@ -158,13 +164,19 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
   }
 
   if (monitor.state === 'elsewhere') return <OpenElsewhere />
-  const gated = monitor.state !== 'ready' || monitor.needsFullScreen
+  const cameraOff = camera.needed && camera.state !== 'on'
+  const gated = monitor.state !== 'ready' || cameraOff || camera.phoneInView || monitor.left || monitor.needsFullScreen
 
   return (
     <>
-    {gated && <Gate monitor={monitor} left={left} tone={tone} />}
+    {gated && <Gate monitor={monitor} camera={camera} left={left} tone={tone} />}
     {attempt.monitored && <Watermark />}
-    <div className={`app-aurora min-h-screen text-slate-900 ${attempt.monitored ? 'print:hidden' : ''} ${gated ? 'blur-lg' : ''}`} inert={gated}>      <header className="glass sticky top-0 z-40 border-b border-slate-200/60">
+    {attempt.monitored && <Notice text={monitor.notice} />}
+    <div
+      className={`app-aurora min-h-screen text-slate-900 ${attempt.monitored ? 'print:hidden' : ''} ${gated || monitor.away ? 'blur-lg' : ''}`}
+      inert={gated}
+    >
+      <header className="glass sticky top-0 z-40 border-b border-slate-200/60">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <LogoMark className="size-8 shrink-0" />
@@ -234,29 +246,76 @@ function Paper({ attempt, offset }: { attempt: Attempt; offset: number }) {
             )
           )}
         </div>
-        {oneByOne ? (
-          <Progress index={index} total={total} />
-        ) : (
-          <Navigator
-            questions={questions}
-            answers={answers}
-            states={autosave.states}
-            current={reviewing ? -1 : current}
-            onGo={go}
-            answeredCount={answeredCount}
-          />
-        )}
+        <div className="h-fit space-y-4 lg:sticky lg:top-24">
+          {oneByOne ? (
+            <Progress index={index} total={total} />
+          ) : (
+            <Navigator
+              questions={questions}
+              answers={answers}
+              states={autosave.states}
+              current={reviewing ? -1 : current}
+              onGo={go}
+              answeredCount={answeredCount}
+            />
+          )}
+          {camera.needed && (
+            <aside className="max-w-64 rounded-3xl border border-slate-200/80 bg-white/80 p-3" aria-label="Your camera">
+              <CameraPicture stream={camera.stream} />
+              <p className="mt-2 px-1 text-xs leading-relaxed text-slate-500">
+                Only you see this picture. It stays in this browser and isn’t saved.
+              </p>
+            </aside>
+          )}
+        </div>
       </main>
     </div>
     </>
   )
 }
 
-/** Covers the questions until a monitored test is connected and in full screen (or goes on without it). */
-function Gate({ monitor, left, tone }: { monitor: ReturnType<typeof useMonitor>; left: number; tone: 'calm' | 'soon' | 'last' }) {
+type GateReason = 'opening' | 'failed' | 'camera' | 'phone' | 'left' | 'screen'
+
+const GATE_TITLE: Record<GateReason, string> = {
+  opening: 'Opening your test…',
+  failed: 'Couldn’t connect',
+  camera: 'Turn on your camera to continue',
+  phone: 'Put your phone away',
+  left: 'You left the test',
+  screen: 'Go full screen to continue',
+}
+
+/**
+ * Covers the questions of a monitored test until it is connected, the camera it needs is on, no
+ * phone is in view, they are back from another tab or program, and it is in full screen (or goes
+ * on without it).
+ */
+function Gate({
+  monitor,
+  camera,
+  left,
+  tone,
+}: {
+  monitor: ReturnType<typeof useMonitor>
+  camera: ReturnType<typeof useCamera>
+  left: number
+  tone: 'calm' | 'soon' | 'last'
+}) {
   const [refused, setRefused] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => heading.current?.focus(), [monitor.state])
+  const why: GateReason =
+    monitor.state !== 'ready'
+      ? monitor.state === 'failed'
+        ? 'failed'
+        : 'opening'
+      : camera.needed && camera.state !== 'on'
+        ? 'camera'
+        : camera.phoneInView
+          ? 'phone'
+          : monitor.left
+            ? 'left'
+            : 'screen'
+  useEffect(() => heading.current?.focus(), [why])
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink-950/60 p-6" role="dialog" aria-modal="true" aria-labelledby="gate-heading">
@@ -265,9 +324,62 @@ function Gate({ monitor, left, tone }: { monitor: ReturnType<typeof useMonitor>;
           <Timer left={left} tone={tone} />
         </div>
         <h1 id="gate-heading" ref={heading} tabIndex={-1} className="mt-5 font-display text-3xl text-ink-900 outline-none">
-          {monitor.state === 'opening' ? 'Opening your test…' : monitor.state === 'failed' ? 'Couldn’t connect' : 'Go full screen to continue'}
+          {why === 'camera' && camera.state === 'starting' ? 'Starting your camera…' : GATE_TITLE[why]}
         </h1>
-        {monitor.state === 'failed' && (
+        {why === 'camera' && camera.state === 'starting' && (
+          <p className="mt-3 text-slate-600">If your browser asks, allow the camera. The timer keeps running.</p>
+        )}
+        {why === 'camera' && camera.state === 'off' && (
+          <>
+            <p className="mt-3 text-slate-600">
+              This test is taken with the camera on. Your saved answers are safe, and the timer keeps running.
+            </p>
+            {camera.problem && (
+              <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">
+                {CAMERA_HELP[camera.problem]}
+              </p>
+            )}
+            <button className={`${btn.primary} mt-6`} onClick={camera.turnOn}>
+              Turn on the camera
+            </button>
+            <p className="mt-4 text-xs text-slate-500">
+              If it won’t start again, what you saved is submitted when the time ends. Tell the hiring team what happened: they can allow
+              a retest.
+            </p>
+          </>
+        )}
+        {why === 'phone' && (
+          <>
+            <p className="mt-3 text-slate-600">
+              A phone seems to be in front of the camera. Phones and photos aren’t allowed in this test. The questions come back when it’s
+              out of view. This is recorded for the hiring team, and the timer keeps running.
+            </p>
+            <p className="mt-5">
+              <button className={btn.link} onClick={camera.notAPhone}>
+                It isn’t a phone: go on
+              </button>
+              <span className="mt-1 block text-xs text-slate-500">The check can be wrong. This is recorded too.</span>
+            </p>
+          </>
+        )}
+        {why === 'left' && (
+          <>
+            <p className="mt-3 text-slate-600">
+              Opening another tab, window or program isn’t allowed during this test. It was recorded for the hiring team, with how long you
+              were away. The timer keeps running.
+            </p>
+            <button
+              className={`${btn.primary} mt-6`}
+              onClick={() => {
+                monitor.comeBack()
+                if (monitor.needsFullScreen) void monitor.enterFullScreen().then((ok) => setRefused(!ok))
+              }}
+            >
+              Back to my test
+            </button>
+          </>
+        )}
+        {why === 'failed' && (
           <>
             <p className="mt-3 text-slate-600">Check your internet connection. The timer keeps running, and saved answers are safe.</p>
             <button className={`${btn.primary} mt-6`} onClick={() => void monitor.open()}>
@@ -275,7 +387,7 @@ function Gate({ monitor, left, tone }: { monitor: ReturnType<typeof useMonitor>;
             </button>
           </>
         )}
-        {monitor.state === 'ready' && (
+        {why === 'screen' && (
           <>
             <p className="mt-3 text-slate-600">
               This test is taken in full screen. Leaving it is recorded for the hiring team, and you can always come back. The timer keeps
@@ -298,6 +410,15 @@ function Gate({ monitor, left, tone }: { monitor: ReturnType<typeof useMonitor>;
           </>
         )}
       </section>
+    </div>
+  )
+}
+
+/** Says why copying, pasting or printing did nothing. */
+function Notice({ text }: { text: string | null }) {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4 print:hidden" role="status">
+      {text && <p className="rounded-full bg-ink-950 px-5 py-2.5 text-center text-sm font-medium text-white shadow-xl">{text}</p>}
     </div>
   )
 }
@@ -581,7 +702,7 @@ function Navigator({
   answeredCount: number
 }) {
   return (
-    <aside className="h-fit rounded-3xl border border-slate-200/80 bg-white/80 p-4 lg:sticky lg:top-24" aria-label="Questions">
+    <aside className="rounded-3xl border border-slate-200/80 bg-white/80 p-4" aria-label="Questions">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
         {answeredCount} of {questions.length} answered
       </p>
@@ -621,7 +742,7 @@ function Navigator({
 /** Where they are in a one-at-a-time interview. Nothing to click: there is no way back. */
 function Progress({ index, total }: { index: number; total: number }) {
   return (
-    <aside className="h-fit rounded-3xl border border-slate-200/80 bg-white/80 p-4 lg:sticky lg:top-24" aria-label="Progress">
+    <aside className="rounded-3xl border border-slate-200/80 bg-white/80 p-4" aria-label="Progress">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
         Question {index + 1} of {total}
       </p>

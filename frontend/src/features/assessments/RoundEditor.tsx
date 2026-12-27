@@ -23,6 +23,7 @@ export default function RoundEditor({ jobId, round, onDone }: { jobId: number; r
   const [shuffle, setShuffle] = useState(round?.shuffle ?? true)
   const [passMark, setPassMark] = useState(round?.pass_mark ? String(round.pass_mark) : '')
   const [monitored, setMonitored] = useState(round?.monitored ?? true)
+  const [camera, setCamera] = useState(round?.camera ?? true)
   const [selected, setSelected] = useState<number[]>(round?.question_ids ?? [])
   const [filterType, setFilterType] = useState<QuestionType | ''>('')
   const [filterTopic, setFilterTopic] = useState('')
@@ -64,6 +65,7 @@ export default function RoundEditor({ jobId, round, onDone }: { jobId: number; r
           shuffle,
           pass_mark: passMark ? Number(passMark) : null,
           monitored,
+          camera: monitored && camera,
           question_ids: selected,
         },
       },
@@ -171,17 +173,36 @@ export default function RoundEditor({ jobId, round, onDone }: { jobId: number; r
         </label>
       </div>
 
-      <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
-        <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" checked={monitored} onChange={(e) => setMonitored(e.target.checked)} />
-        <span>
-          <span className="font-medium">Monitor the test</span>
-          <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
-            Asks for full screen, blocks copying and pasting, and records leaving the page, the Print Screen key and text that appears
-            all at once. You see these as facts next to the answers. Candidates are told before they start. It can’t see a phone or
-            another computer.
+      <div className="space-y-4 rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
+        <label className="flex items-start gap-3">
+          <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" checked={monitored} onChange={(e) => setMonitored(e.target.checked)} />
+          <span>
+            <span className="font-medium">Monitor the test</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+              Asks for full screen, covers the questions when they open another tab or program, and blocks copying, pasting and printing.
+              Records these, the Print Screen key and text that appears all at once. You see them as facts next to the answers.
+              Candidates are told before they start.
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+        <label className={`flex items-start gap-3 ${monitored ? '' : 'opacity-50'}`}>
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 accent-brand-600"
+            checked={monitored && camera}
+            disabled={!monitored}
+            onChange={(e) => setCamera(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium">The camera must be on</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+              Covers the questions when the camera is off or a phone seems to be in view, and records a second person or nobody in the
+              picture. The picture is checked in the candidate’s own browser and never sent or saved, so you get facts, not photos. It can
+              miss a phone, or take something else for one.
+            </span>
+          </span>
+        </label>
+      </div>
 
       <fieldset>
         <legend className="text-sm font-medium text-slate-700">
